@@ -45,6 +45,11 @@ struct WayReading {
   float current_a;
   float power_w;
   float voltage_v;
+  // What the glue publishes, as means over many sweeps so that a pulsed load reads steady: over
+  // the last PUBLISH_MIN_MS on a change, else over the sweeps since the way's last publish.
+  float mean_current_a;
+  float mean_power_w;
+  float mean_voltage_v;
   // The way is live, by LIVE_V, LIVE_AFTER_MS and DEAD_V. The glue publishes it on change,
   // whatever `publish` says.
   bool live;
@@ -142,6 +147,20 @@ class Core {
     float panel_voltage_v{0}, diode_c[DIODES]{};
   };
 
+  // A running mean of a way's readings over a span of sweeps.
+  struct WayMean {
+    double current_a{0}, power_w{0}, voltage_v{0};
+    int sweeps{0};
+    void add(const WayReading &way);
+    // Sets the way's published readings to this mean.
+    void publish_into(WayReading &way) const;
+  };
+  // Since the way's last publish, and since that or the last PUBLISH_MIN_MS window's end.
+  struct WayMeans {
+    WayMean since_publish, window;
+    uint32_t window_from_ms{0};
+  };
+
   // A way's progress through the zero rule in its current dead spell: it waits wait_ms from
   // since_ms, then takes the mean of the next ZERO_MEAN_MS.
   struct Zeroing {
@@ -196,6 +215,7 @@ class Core {
   uint32_t out_of_range_at_ms_[WAYS]{};
   Faults faults_{};
   Published way_published_[WAYS];
+  WayMeans way_means_[WAYS];
   Published board_published_;
   bool install_mode_{false};
   bool install_mode_ended_{false};

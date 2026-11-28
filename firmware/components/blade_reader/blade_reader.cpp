@@ -181,9 +181,9 @@ void BladeReader::publish_(const blade_core::Readings &r) {
     if (!reading.publish)
       continue;
     const WayEntities &way = this->ways_[w];
-    way.current->publish_state(reading.current_a);
-    way.power->publish_state(reading.power_w);
-    way.voltage_sensor->publish_state(reading.voltage_v);
+    way.current->publish_state(reading.mean_current_a);
+    way.power->publish_state(reading.mean_power_w);
+    way.voltage_sensor->publish_state(reading.mean_voltage_v);
     this->energy_[w]->publish_state(reading.energy_wh);
   }
 

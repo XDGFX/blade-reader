@@ -138,7 +138,7 @@ Names are grouped as `Group: Item`, so a way's entities sort together in Home As
 | `Way n: Zero` (mV from nominal), `Way n: Zero Temperature`, `Way n: Zero Time` | way | hidden diagnostics |
 | `Spare: Odd Arm`, `Spare: Even Arm` | board | grounded spares; hidden diagnostics, to watch the radio-related zero shift |
 
-- **Publish rule:** within about 1 s of a meaningful change (a threshold above the arm's noise), otherwise every 30 s. Current and power are always sent together. Blown fuse and Live go out on the sweep they change, with no heartbeat.
+- **Publish rule:** within about 1 s of a meaningful change (a threshold above the arm's noise), or 2 s for a way, otherwise every 30 s. Current, power and voltage are means over many sweeps, so a pulsed load reads steady: a change is judged and published on the mean of a 1 s window, and the 30 s publish carries the mean since the last. Current and power are always sent together. Blown fuse and Live go out on the sweep they change, with no heartbeat.
 - **Blown fuse and Live together** tell what is in a way. Cal added Live after testing on yoke B. Under No supply every way reads off on both.
 
   | Live | Blown fuse | The way |
