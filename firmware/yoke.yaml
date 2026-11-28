@@ -8,9 +8,18 @@
 # entities; its behaviour is in docs/reference/firmware.md. The pin map and multiplexer channels
 # follow board/index.circuit.tsx, board/lib/root.tsx and board/lib/root-even.tsx.
 
+substitutions:
+  # The release this build is, as v0.4.0 or `git describe` between releases. CI and the flash
+  # commands in README.md set it; a build without it says dev. Home Assistant shows it on the
+  # device.
+  image_version: dev
+
 esphome:
   name: ${name}
   friendly_name: ${friendly_name}
+  project:
+    name: xdgfx.blade-reader
+    version: ${image_version}
 
 esp32:
   board: esp32-c3-devkitm-1

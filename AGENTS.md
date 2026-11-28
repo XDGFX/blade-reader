@@ -48,6 +48,9 @@ from the repo root:
 - `esphome compile firmware/blade-reader.yaml`: the glue builds. It needs a
   `firmware/secrets.yaml`; a copy of `secrets.example.yaml` with any base64 `api_key` will do.
 
+Releases are `v*` tags, SemVer below 1.0; the scheme and steps are in
+`docs/reference/releasing.md`. Flash Cal's boards from a tag, with the version passed in.
+
 ## Issue tracker
 
 GitHub Issues on this repo. Conventions, including how `/wayfinder` maps and tickets work here, are in `docs/agents/issue-tracker.md`.

@@ -151,6 +151,20 @@ esphome -s name blade-reader-b -s friendly_name "Blade Reader B" run blade-reade
 
 Then use `blade-reader-b.local` for that board's updates, with the same `-s` options each time.
 
+## Versions
+
+Releases are tagged `v0.4.0` and so on, with notes on the repo's Releases page. A build says
+`dev` in Home Assistant unless you give it a version. To build a release, check out its tag and
+pass the version in:
+
+```sh
+git checkout v0.4.0
+esphome -s image_version "$(git describe --tags --match 'v*' --dirty)" run blade-reader.yaml --device blade-reader-a.local
+```
+
+Between releases the same command gives a version such as `v0.4.0-3-gabc1234`: three commits
+after `v0.4.0`. A version ending `-dirty` was built from files with uncommitted changes.
+
 ## Home Assistant, later
 
 Home Assistant finds the board under Settings, Devices & services, ESPHome. Give it the API key

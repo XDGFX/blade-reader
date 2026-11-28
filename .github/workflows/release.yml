@@ -1,0 +1,20 @@
+# SPDX-License-Identifier: AGPL-3.0-or-later
+# A pushed v* tag is a firmware release, so rebuild the manual's Pages site, whose Install button
+# serves the image. The manual workflow is dispatched on main rather than run on the tag, because
+# the github-pages environment deploys from main only. docs/reference/releasing.md has the steps.
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  actions: write
+
+jobs:
+  pages:
+    runs-on: ubuntu-latest
+    steps:
+      - run: gh workflow run manual.yml --repo "$GITHUB_REPOSITORY" --ref main
+        env:
+          GH_TOKEN: ${{ github.token }}
