@@ -145,6 +145,7 @@ TEST_CASE("a way reads with the gain trim it was started with") {
   Core core;
   core.start(storage);
   Sweep s = dead_sweep(0);
+  set_volts(s, 3, 12.0f);
   s.sense_mv[2] = NOMINAL_ZERO_MV - 440.0f;  // 10 A at the nominal gain
   CHECK(core.on_sweep(s).way[2].current_a == doctest::Approx(10.5f));
 }
@@ -244,6 +245,7 @@ TEST_CASE("a stored gain trim outside GAIN_TRIM_MIN to GAIN_TRIM_MAX reads as 1.
   Core core;
   core.start(storage);
   Sweep s = dead_sweep(0);
+  set_volts(s, 3, 12.0f);
   set_amps(s, 3, 10.0f);
   CHECK(core.on_sweep(s).way[2].current_a == doctest::Approx(10.0f));
   CHECK(core.rejected_gain_trim(2) == bad);

@@ -9,6 +9,7 @@ using namespace blade_test;
 TEST_CASE("an odd-arm way reads 10 A when its sense line falls 440 mV") {
   Core core;
   Sweep s = quiet_sweep(0);
+  set_volts(s, 1, 12.0f);
   s.sense_mv[0] = NOMINAL_ZERO_MV - 440.0f;
   Readings r = core.on_sweep(s);
   CHECK(r.way[0].current_a == doctest::Approx(10.0f));
@@ -17,6 +18,7 @@ TEST_CASE("an odd-arm way reads 10 A when its sense line falls 440 mV") {
 TEST_CASE("an even-arm way reads 10 A when its divided sense line rises to 1713.8 mV") {
   Core core;
   Sweep s = quiet_sweep(0);
+  set_volts(s, 2, 12.0f);
   s.sense_mv[1] = 1713.8f;  // (1650 + 440) × 0.820
   Readings r = core.on_sweep(s);
   CHECK(r.way[1].current_a == doctest::Approx(10.0f));
@@ -95,10 +97,12 @@ TEST_CASE("every way publishes on the first sweep, then waits while nothing chan
 
 TEST_CASE("a meaningful change publishes a way within a second") {
   Core core;
-  core.on_sweep(quiet_sweep(0));
-  Sweep s = quiet_sweep(140);
+  Sweep s = quiet_sweep(0);
+  set_volts(s, 1, 12.0f);
+  core.on_sweep(s);
+  s.now_ms = 140;
   SUBCASE("in its current") { s.sense_mv[0] -= 2.0f * CURRENT_STEP_A * GAIN_MV_PER_A; }
-  SUBCASE("in its voltage") { set_volts(s, 1, 2.0f * VOLTAGE_STEP_V); }
+  SUBCASE("in its voltage") { set_volts(s, 1, 12.0f + 2.0f * VOLTAGE_STEP_V); }
   CHECK_FALSE(core.on_sweep(s).way[0].publish);
   s.now_ms = PUBLISH_MIN_MS;
   Readings r = core.on_sweep(s);

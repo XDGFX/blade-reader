@@ -131,12 +131,19 @@ Readings Core::on_sweep(const Sweep &sweep) {
     way.new_zero = track_zero_(w, sweep, out_mv);
     if (way.new_zero) way.self_check = self_checks_[w];
   }
-  integrate_energy_(r, sweep.now_ms);
   for (int d = 0; d < DIODES; d++) {
     r.diode_c[d] = diode_c(sweep.vbe_mv[d]);
   }
   update_faults_(sweep, r);
   r.faults = faults_;
+  // Below DEAD_V there's no fuse to carry current, so what the sensor reads is its offset. Over
+  // range is the exception: a short can pull a way below DEAD_V while current flows.
+  for (int w = 0; w < WAYS; w++) {
+    if (r.way[w].voltage_v >= DEAD_V || faults_.way[w][WAY_OVER_RANGE]) continue;
+    r.way[w].current_a = 0.0f;
+    r.way[w].power_w = 0.0f;
+  }
+  integrate_energy_(r, sweep.now_ms);
   update_install_mode_(sweep.now_ms);
   LedCauses causes{false, faults_.any(), false};
   for (int w = 0; w < WAYS; w++) {
