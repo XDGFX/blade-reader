@@ -198,7 +198,7 @@ function passwordForm() {
   if (p.done) return '<div class="pw"><b>Password set</b><span>Log in as admin with it. Reloading…</span></div>';
   if (!p.offered || !(p.open || (!p.set && !p.skipped))) return "";
   const why = p.set ? "The page and OTA updates will ask for the new one."
-    : "Until you set one, anyone on this network can open this page, press its buttons and update the yoke's firmware. Once set, the page and OTA updates ask for it. The username is admin.";
+    : "Until you set one, anyone on this network can open this page, press its buttons and update the yoke's firmware. Once set, the page and OTA uploads ask for it. The username is admin.";
   return `<form class="pw" data-pw><b>${p.set ? "Change the password" : "Set a password"}</b><span>${why}</span>
     <input type="text" name="username" value="admin" autocomplete="username" hidden>
     <input type="password" name="password" autocomplete="new-password" placeholder="New password" aria-label="New password" maxlength="${PASSWORD_MAX}">

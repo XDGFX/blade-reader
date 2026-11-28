@@ -1,7 +1,7 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
-# Builds the generic image (firmware/blade-reader-generic.yaml) and its ESP Web Tools manifest,
-# and uploads them as the artifact `firmware-image`: manifest.json and blade-reader.factory.bin,
-# at the artifact's root.
+# Builds the generic image (firmware/blade-reader-generic.yaml) and its manifest, and uploads them
+# as the artifact `firmware-image`: manifest.json, blade-reader.factory.bin for ESP Web Tools and
+# blade-reader.ota.bin for the board's update entity, at the artifact's root.
 #
 # The manual's Pages workflow calls this and serves the artifact at /firmware/, so the Install
 # button's manifest is https://xdgfx.github.io/blade-reader/firmware/manifest.json. This file
@@ -38,15 +38,27 @@ jobs:
           path: ~/.platformio
           key: platformio-${{ env.ESPHOME_VERSION }}
       - run: pip install "esphome==${ESPHOME_VERSION}"
-      - name: Compile the generic image
+      # The latest release, so boards are offered releases only; a pull request builds its own
+      # head as a check (docs/reference/releasing.md).
+      - name: Choose the source
         run: |
-          VERSION=$(git describe --tags --match "v*" --always --dirty)
-          echo "VERSION=$VERSION" >> "$GITHUB_ENV"
-          esphome -s image_version "$VERSION" compile firmware/blade-reader-generic.yaml
-      - name: Package it for ESP Web Tools
+          if [ "${{ github.event_name }}" = pull_request ]; then
+            echo "VERSION=$(git describe --tags --match 'v*' --always --dirty)" >> "$GITHUB_ENV"
+            echo "SOURCE=." >> "$GITHUB_ENV"
+          else
+            TAG=$(git describe --tags --match 'v*' --abbrev=0)
+            git worktree add --detach release "$TAG"
+            echo "VERSION=$TAG" >> "$GITHUB_ENV"
+            echo "SOURCE=release" >> "$GITHUB_ENV"
+          fi
+      - name: Compile the generic image
+        run: esphome -s image_version "$VERSION" compile "$SOURCE/firmware/blade-reader-generic.yaml"
+      # With this checkout's packager, whichever source was built.
+      - name: Package it for ESP Web Tools and Home Assistant
         run: >
           python3 -I firmware/scripts/web_image.py
-          firmware/.esphome/build/blade-reader/build/firmware.factory.bin
+          "$SOURCE/firmware/.esphome/build/blade-reader/build/firmware.factory.bin"
+          "$SOURCE/firmware/.esphome/build/blade-reader/build/firmware.ota.bin"
           "$VERSION" dist/firmware
       - uses: actions/upload-artifact@v4
         with:
