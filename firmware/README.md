@@ -7,9 +7,11 @@ Two ESPHome configurations build it into an image:
   flashes from the browser. It holds no secret: Wi-Fi is set straight after flashing, Home
   Assistant sets the API key when it adopts the board, and the page has no login until the owner
   sets a password. The page asks for one at first boot and can skip it; once set, it is kept in
-  flash until a factory reset, and the page's login (username `admin`) and OTA updates ask for it.
+  flash until a factory reset, and the page's login (username `admin`) and OTA uploads ask for it.
   Until then the board trusts the network it is on. CI builds it (`.github/workflows/firmware-image.yml`), and
-  `scripts/web_image.py` writes its ESP Web Tools manifest.
+  `scripts/web_image.py` writes its manifest, which the Install button flashes from. The board
+  reads the same manifest every 6 h, and Home Assistant offers Install when a newer image is out:
+  the board then downloads it itself, without asking for the password.
 - **`blade-reader.yaml`, the secrets image,** is built with your own `secrets.yaml`, as below,
   and locks the board to your keys and login.
 

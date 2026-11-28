@@ -280,6 +280,23 @@ python -m esptool --chip esp32c3 write_flash 0x0 blade-reader.factory.bin</code>
   </article>
 </section>
 
+<!-- ═══ Updating ═══════════════════════════════════════════════════════════════════════ -->
+<section class="chapter" id="update">
+  <header>
+    <div class="kicker">New firmware</div>
+    <h2>Updating</h2>
+    <p>Blade Reader checks for new firmware every 6 hours while its Wi-Fi reaches the internet. Home Assistant shows when there is some.</p>
+  </header>
+
+  <article class="step">
+    <h3 class="cap">When Home Assistant shows a Blade Reader update, press Install.</h3>
+    <div class="body">
+      <p>It shows under Settings, then Updates. Blade Reader downloads it and restarts. Readings pause until it is back.</p>
+      <p>Anyone who can use your Home Assistant can install it. The password doesn't stop this.</p>
+    </div>
+  </article>
+</section>
+
 <!-- ═══ If something's wrong ═══════════════════════════════════════════════════════════ -->
 <section class="chapter" id="wrong">
   <header><div class="kicker">Recovery</div><h2>If something's wrong</h2></header>

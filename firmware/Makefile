@@ -1,6 +1,6 @@
 # SPDX-License-Identifier: AGPL-3.0-or-later
 # Builds and runs the blade_reader core's tests on the Mac, then the web page's model tests with
-# Node: `make -C firmware test`.
+# Node, then the image packager's with Python: `make -C firmware test`.
 
 CXX ?= c++
 
@@ -21,6 +21,7 @@ BIN = .build/core_tests
 test: $(BIN)
 	./$(BIN)
 	node --test web/
+	python3 -I -m unittest discover -s scripts -p "*_test.py"
 
 $(BIN): $(CORE) $(TESTS) $(wildcard components/blade_reader/*.h) $(wildcard tests/*.h) tests/vendor/doctest.h
 	@mkdir -p .build

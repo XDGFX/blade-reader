@@ -39,6 +39,18 @@ ota:
   - platform: esphome
     id: ota_esphome
     password: ""
+  # Flashes what the update entity below downloads.
+  - platform: http_request
+
+# Offers Home Assistant the release the manual's site serves, and installs it without the owner
+# password (docs/design.md, Firmware updates).
+http_request:
+
+update:
+  - platform: http_request
+    name: Firmware Update
+    source: https://xdgfx.github.io/blade-reader/firmware/manifest.json
+    update_interval: 6h
 
 # The page offers to set a password until one is set; the login is "admin" (owner_password.h).
 blade_reader:

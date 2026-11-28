@@ -20,10 +20,13 @@ A build between releases carries `git describe --tags --match "v*" --dirty`, suc
 ## What serves which version
 
 - **The Install button** on the manual's Pages site serves the generic image built by
-  `.github/workflows/firmware-image.yml`, which builds the latest release
-  ([#142](https://github.com/XDGFX/blade-reader/issues/142) moves it from `main`'s head to the
-  tag). The manual itself is built from `main`, so the two can disagree between releases. A PR
-  that changes the manual for new firmware behaviour is therefore followed by a release.
+  `.github/workflows/firmware-image.yml`, which builds the latest release from its tag, packaged
+  by `main`'s `web_image.py`. The same manifest is what each board's `Firmware Update` entity
+  reads, so Home Assistant offers boards a release and nothing between
+  ([#142](https://github.com/XDGFX/blade-reader/issues/142)). A pull request builds its own head
+  instead, to check it, and serves nothing. The manual itself is built from `main`, so the two can
+  disagree between releases. A PR that changes the manual for new firmware behaviour is
+  therefore followed by a release.
 - **Pushing a `v*` tag** runs `.github/workflows/release.yml`, which rebuilds the Pages site on
   `main`. The site deploys from `main` only, by the `github-pages` environment's rule.
 - **Boards flashed from `firmware/blade-reader.yaml`** carry whatever the flash command passes;

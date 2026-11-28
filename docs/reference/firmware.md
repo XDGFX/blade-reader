@@ -14,6 +14,9 @@ ESPHome, with one external component, `blade_reader`. The YAML holds the board:
 - the yoke's own web page, from `firmware/web/`, behind `auth`
 - the over-temperature threshold
 - `preferences: flash_write_interval: 5min`
+- in the generic image only, the `Firmware Update` entity, which checks the manual's site for a
+  newer image at boot and every 6 h and installs it when Home Assistant asks
+  ([#142](https://github.com/XDGFX/blade-reader/issues/142); design.md, Firmware updates)
 
 The component owns the sweep, zeroing, temperature tracking, gain trims, energy, faults, the red LED and the publish rule. Inside it, a hardware-free **core** takes one finished sweep and returns what to publish, the LED pattern and what to store. A thin **glue** layer drives the mux and ADC, maps the core's output onto ESPHome entities, and stores records in flash. The core is unit-tested on a Mac. The glue is checked on a bench yoke. ([#111](https://github.com/XDGFX/blade-reader/issues/111))
 
