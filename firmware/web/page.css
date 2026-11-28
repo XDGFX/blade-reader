@@ -40,7 +40,7 @@ button:focus-visible,[data-way]:focus-visible{outline:2px solid var(--pink);outl
 .pw input{width:100%;max-width:320px;font:inherit;font-size:16px;padding:8px 10px;border-radius:6px;border:1px solid var(--line);background:var(--btn);color:inherit}
 .pw .err{color:var(--red)}
 .pw .row{display:flex;gap:8px;flex-wrap:wrap}
-.pw .go{background:var(--pink);border-color:var(--pink);color:#fff;font-weight:600}
+.pw .go,.sys .go{background:var(--pink);border-color:var(--pink);color:#fff;font-weight:600}
 
 /* the clear case, with a rim, screw bosses and a 5 mm grid */
 .case{position:relative;padding:20px 9px;margin:0 -6px;border-radius:20px;

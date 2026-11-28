@@ -138,6 +138,7 @@ Names are grouped as `Group: Item`, so a way's entities sort together in Home As
 | `Not Zeroed` | board | the ways without a zero, e.g. `3, 4, 7, 11`, or `None` |
 | `Temperature: Chin`, `Temperature: Odd Arm`, `Temperature: Even Arm` | board | the diodes |
 | `Temperature: ESP32`, `Wi-Fi Signal`, `Firmware`, `Uptime` | board | ESPHome's own; the web page counts install mode down from `Uptime` |
+| `Version` | board | diagnostic: the release the board runs, `esphome: project: version` (`docs/reference/releasing.md`) |
 | `Way n: Voltage` | way | hidden diagnostic |
 | `Way n: Gain Trim` | way | hidden diagnostic |
 | `Way n: Zero` (mV from nominal), `Way n: Zero Temperature`, `Way n: Zero Time` | way | hidden diagnostics |
@@ -161,7 +162,7 @@ The yoke serves its own page at `http://<name>.local`, the install and fault-fin
 
 - **Files:** `firmware/web/page.js` and `page.css`, embedded with `web_server`'s `js_include` and `css_include` (`js_url` and `css_url` empty). Plain JS, no build step. They are about 27 KB gzipped, 15 KB of it the board art.
 - **Board art:** the ring face drawn as fitted, from the routed `circuit.json`, with each way's power path as `<g id="wN">`. `firmware/web/board-art/board-art.ts` writes it into the marked region of `page.js`; run it again for each board revision.
-- **What it shows:** the status first (All OK, the fault text with Clear Faults, No supply, or how many ways have a zero); in install mode, which live ways to pull, which dead ones are zeroing, and when install mode ends, from `Uptime`; each way's copper lit by its state, its current, power or state beside its finger, and a popover with its diagnostics; the panel voltage, total current and the three temperatures.
+- **What it shows:** the status first (All OK, the fault text with Clear Faults, No supply, or how many ways have a zero); in install mode, which live ways to pull, which dead ones are zeroing, and when install mode ends, from `Uptime`; each way's copper lit by its state, its current, power or state beside its finger, and a popover with its diagnostics; the panel voltage, total current and the three temperatures; at the foot, the release from `Version`, with ESPHome's version as its tooltip, and in the generic image, while `Firmware Update` has one, an Update button that asks to confirm and POSTs `/update/Firmware Update/install` ([#149](https://github.com/XDGFX/blade-reader/issues/149)).
 - **Entities:** found by name from the `/events` stream, nothing hard-coded beyond the names in What is published. A state message names its entity in `id` as `domain/Name`. Over range is read from the fault text. Tempco isn't published, so the page doesn't show it. Zero Time is the seconds after the boot it was taken in, shown as such, not as an age.
 - **Read-only** apart from Clear Faults, Restart and Factory Reset, the last two behind a confirm.
 - **Trying it without a yoke:** open `firmware/web/try.html`; `fake-events.js` stands in for the yoke with Normal, Install mode, Faults and No supply. Neither is served by the yoke.
