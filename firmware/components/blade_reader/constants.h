@@ -54,9 +54,10 @@ constexpr float OVER_TEMPERATURE_CLEARS_K = 5.0f;
 // The longest fault text, in bytes, that Home Assistant keeps.
 constexpr size_t FAULT_TEXT_MAX = 255;
 
-// Publish rule: a reading that moves by more than its step is published once at least
-// PUBLISH_MIN_MS has passed since the last, so within about 1 s; otherwise every
-// PUBLISH_EVERY_MS. The steps sit above the arm's noise after 64-sample averaging.
+// Publish rule: a way's readings are means over PUBLISH_MIN_MS windows. A window's mean that
+// moves by more than its step from the last published is published, so within about 2 s;
+// otherwise the mean since the last publish goes out every PUBLISH_EVERY_MS. The steps sit above
+// the arm's noise after 64-sample averaging. The board's readings follow the same rule, per sweep.
 constexpr uint32_t PUBLISH_MIN_MS = 1000;
 constexpr uint32_t PUBLISH_EVERY_MS = 30000;
 constexpr float CURRENT_STEP_A = 0.05f;

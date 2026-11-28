@@ -149,13 +149,26 @@ Readings Core::on_sweep(const Sweep &sweep) {
 
   for (int w = 0; w < WAYS; w++) {
     WayReading &way = r.way[w];
+    // A change is judged on a window's mean, so a step shows within about two windows even
+    // after a long quiet spell, and published with that window's mean.
+    WayMeans &means = way_means_[w];
+    means.since_publish.add(way);
+    means.window.add(way);
+    bool window_done = sweep.now_ms - means.window_from_ms >= PUBLISH_MIN_MS;
+    means.window.publish_into(way);
     Published &last = way_published_[w];
-    bool changed = std::fabs(way.current_a - last.current_a) > CURRENT_STEP_A ||
-                   std::fabs(way.voltage_v - last.voltage_v) > VOLTAGE_STEP_V;
+    bool changed = window_done && (std::fabs(way.mean_current_a - last.current_a) > CURRENT_STEP_A ||
+                                   std::fabs(way.mean_voltage_v - last.voltage_v) > VOLTAGE_STEP_V);
+    if (!changed) means.since_publish.publish_into(way);
     way.publish = due_(last, sweep.now_ms, changed);
     if (way.publish) {
-      last.current_a = way.current_a;
-      last.voltage_v = way.voltage_v;
+      last.current_a = way.mean_current_a;
+      last.voltage_v = way.mean_voltage_v;
+      means.since_publish = {};
+    }
+    if (way.publish || window_done) {
+      means.window = {};
+      means.window_from_ms = sweep.now_ms;
     }
   }
 
@@ -390,6 +403,19 @@ void Core::update_install_mode_(uint32_t now_ms) {
   for (const WayRecord &record : records_) any_unzeroed |= !record.zero.taken;
   if (!any_unzeroed || now_ms >= INSTALL_MODE_MS) install_mode_ended_ = true;
   install_mode_ = !install_mode_ended_;
+}
+
+void Core::WayMean::add(const WayReading &way) {
+  current_a += way.current_a;
+  power_w += way.power_w;
+  voltage_v += way.voltage_v;
+  sweeps++;
+}
+
+void Core::WayMean::publish_into(WayReading &way) const {
+  way.mean_current_a = float(current_a / sweeps);
+  way.mean_power_w = float(power_w / sweeps);
+  way.mean_voltage_v = float(voltage_v / sweeps);
 }
 
 bool Core::due_(Published &last, uint32_t now_ms, bool changed) {

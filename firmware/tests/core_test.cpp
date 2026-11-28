@@ -106,6 +106,65 @@ TEST_CASE("a meaningful change publishes a way within a second") {
   CHECK_FALSE(r.way[2].publish);
 }
 
+TEST_CASE("a pulsed load publishes its mean over the sweeps since the last publish") {
+  Core core;
+  core.on_sweep(quiet_sweep(0));
+  Sweep off = quiet_sweep();
+  set_volts(off, 1, 12.0f);
+  Sweep on = off;
+  set_amps(on, 1, 1.0f);
+  set_volts(on, 1, 11.0f);
+  Readings r{};
+  for (uint32_t t = SWEEP_MS, i = 0; t <= 8 * SWEEP_MS; t += SWEEP_MS, i++) {
+    Sweep s = i % 2 == 0 ? on : off;
+    s.now_ms = t;
+    r = core.on_sweep(s);
+  }
+  REQUIRE(r.way[0].publish);
+  CHECK(r.way[0].mean_current_a == doctest::Approx(0.5f));
+  CHECK(r.way[0].mean_power_w == doctest::Approx(5.5f).epsilon(0.001));
+  CHECK(r.way[0].mean_voltage_v == doctest::Approx(11.5f).epsilon(0.001));
+
+  // The next publish averages only the sweeps after this one.
+  Sweep steady = on;
+  r = run(core, steady, 9 * SWEEP_MS, 16 * SWEEP_MS);
+  REQUIRE(r.way[0].publish);
+  CHECK(r.way[0].mean_current_a == doctest::Approx(1.0f));
+}
+
+TEST_CASE("a step after a long quiet spell publishes its full value within two seconds") {
+  Core core;
+  Sweep s = quiet_sweep();
+  set_volts(s, 1, 12.0f);
+  // Late in the spell, but clear of the regular publish.
+  uint32_t step_ms = PUBLISH_EVERY_MS - 3 * PUBLISH_MIN_MS;
+  run_before(core, s, 0, step_ms);
+  set_amps(s, 1, 2.0f * CURRENT_STEP_A);
+  Readings r{};
+  uint32_t t = step_ms;
+  for (; t < step_ms + 2 * PUBLISH_MIN_MS; t += SWEEP_MS) {
+    s.now_ms = t;
+    r = core.on_sweep(s);
+    if (r.way[0].publish) break;
+  }
+  REQUIRE(r.way[0].publish);
+  CHECK(r.way[0].mean_current_a == doctest::Approx(2.0f * CURRENT_STEP_A));
+}
+
+TEST_CASE("the regular publish carries the mean since the last publish") {
+  Core core;
+  Sweep off = quiet_sweep();
+  set_volts(off, 1, 12.0f);
+  core.on_sweep(off);
+  Sweep on = off;
+  set_amps(on, 1, 0.8f * CURRENT_STEP_A);
+  // On for the first half of the spell, off for the second: no second's mean moves a step.
+  run_before(core, on, SWEEP_MS, PUBLISH_EVERY_MS / 2);
+  Readings r = run(core, off, PUBLISH_EVERY_MS / 2, PUBLISH_EVERY_MS);
+  REQUIRE(r.way[0].publish);
+  CHECK(r.way[0].mean_current_a == doctest::Approx(0.4f * CURRENT_STEP_A).epsilon(0.05));
+}
+
 TEST_CASE("a change below the threshold waits for the regular publish") {
   Core core;
   core.on_sweep(quiet_sweep(0));
