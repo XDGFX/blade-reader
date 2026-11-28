@@ -17,7 +17,7 @@ function newStore() {
 // missing reading rather than breaking the page.
 function receive(store, msg, now) {
   const name = msg.id.slice(msg.id.indexOf("/") + 1);
-  store.set(name, { value: msg.value, at: now });
+  store.set(name, { value: msg.value, state: msg.state, at: now });
 }
 
 // "3, 4, 7, 11" or "None" into [3, 4, 7, 11].
@@ -92,8 +92,20 @@ function readYoke(store, now) {
     totalCurrent: ways.filter(flowing).reduce((a, w) => a + (w.current || 0), 0),
     panelVoltage: val("Panel Voltage"),
     temperatures: { odd: val("Temperature: Odd Arm"), chin: val("Temperature: Chin"), even: val("Temperature: Even Arm") },
-    system: { wifi: val("Wi-Fi Signal"), esp32: val("Temperature: ESP32"), firmware: val("Firmware"), uptime: val("Uptime") },
+    system: {
+      wifi: val("Wi-Fi Signal"), esp32: val("Temperature: ESP32"), uptime: val("Uptime"),
+      version: val("Version"), firmware: val("Firmware"), update: readUpdate(store.get(UPDATE)),
+    },
   };
+}
+
+// The generic image's update entity; the secrets image has none.
+const UPDATE = "Firmware Update";
+const UPDATE_STATES = { "UPDATE AVAILABLE": "available", INSTALLING: "installing" };
+
+function readUpdate(entry) {
+  const state = UPDATE_STATES[entry?.state];
+  return state ? { latest: entry.value, state } : null;
 }
 
 // ── Password: the generic image's /password; the secrets image has none ──
@@ -270,8 +282,8 @@ function page(y) {
     ${popover(y)}
    </div>
   </div>
-  <div class="sys"><span>Wi-Fi ${fmt(s.wifi, 0, " dBm")}</span><span>ESP32 ${fmt(s.esp32, 0, " °C")}</span><span>Up ${duration(s.uptime)}</span><span>${esc(s.firmware ?? "")}</span><a href="https://github.com/XDGFX/blade-reader" target="_blank" rel="noopener">Source</a></div>
-  <div class="sys"><button data-press="Restart">Restart</button><button class="danger" data-press="Factory Reset">Factory reset</button>${ui.pw.offered ? `<button data-pw-open>${ui.pw.set ? "Change password" : "Set a password"}</button>` : ""}</div>
+  <div class="sys"><span>Wi-Fi ${fmt(s.wifi, 0, " dBm")}</span><span>ESP32 ${fmt(s.esp32, 0, " °C")}</span><span>Up ${duration(s.uptime)}</span><span${s.firmware ? ` title="ESPHome ${esc(s.firmware)}"` : ""}>${esc(s.version ?? s.firmware ?? "")}</span><a href="https://github.com/XDGFX/blade-reader" target="_blank" rel="noopener">Source</a></div>
+  <div class="sys">${updateControl(s.update)}<button data-press="Restart">Restart</button><button class="danger" data-press="Factory Reset">Factory reset</button>${ui.pw.offered ? `<button data-pw-open>${ui.pw.set ? "Change password" : "Set a password"}</button>` : ""}</div>
   </div>`;
 }
 
@@ -401,6 +413,17 @@ function closeWay() {
   render();
 }
 
+function updateControl(u) {
+  if (u?.state === "available") return `<button class="go" data-install>Update to ${esc(u.latest)}</button>`;
+  if (u?.state === "installing") return `<span>Updating to ${esc(u.latest)}…</span>`;
+  return "";
+}
+
+function install() {
+  if (!confirm("Download and install the new firmware? The board restarts when it's done.")) return;
+  fetch(`/update/${encodeURIComponent(UPDATE)}/install`, { method: "POST" });
+}
+
 function press(name) {
   if (name !== "Clear Faults" && !confirm(`${name} the yoke?`)) return;
   fetch(`/button/${encodeURIComponent(name)}/press`, { method: "POST" });
@@ -469,9 +492,10 @@ function boot() {
   });
 
   addEventListener("click", (e) => {
-    const t = e.target.closest("[data-way],[data-press],[data-close],[data-theme-toggle],[data-pw-open],[data-pw-skip]");
+    const t = e.target.closest("[data-way],[data-press],[data-close],[data-theme-toggle],[data-pw-open],[data-pw-skip],[data-install]");
     if (t?.dataset.way) openWay(+t.dataset.way, t);
     else if (t?.dataset.press) press(t.dataset.press);
+    else if (t?.hasAttribute("data-install")) install();
     else if (t?.hasAttribute("data-close")) closeWay();
     else if (t?.hasAttribute("data-theme-toggle")) toggleTheme();
     else if (t?.hasAttribute("data-pw-open")) openPassword();

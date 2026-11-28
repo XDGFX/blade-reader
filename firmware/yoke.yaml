@@ -20,6 +20,11 @@ esphome:
   project:
     name: xdgfx.blade-reader
     version: ${image_version}
+  # A template text sensor set to never update publishes nothing on its own.
+  on_boot:
+    - text_sensor.template.publish:
+        id: release_version
+        state: !lambda return ESPHOME_PROJECT_VERSION;
 
 esp32:
   board: esp32-c3-devkitm-1
@@ -145,6 +150,12 @@ blade_reader:
 text_sensor:
   - platform: version
     name: "Firmware"
+  # The release, from image_version; "Firmware" above is ESPHome's own version.
+  - platform: template
+    id: release_version
+    name: "Version"
+    entity_category: diagnostic
+    update_interval: never
 
 # Factory reset erases all of the board's flash, blade_reader's zeros with it, so the next boot
 # is in install mode.

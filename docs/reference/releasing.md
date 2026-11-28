@@ -2,8 +2,9 @@
 
 A release is an annotated `v*` tag on `main` and a GitHub release of the same name. The version
 reaches the board through the `image_version` substitution in `firmware/yoke.yaml`, which sets
-`esphome: project: version`. Home Assistant shows it on the device page, beside the ESPHome
-version (the "Firmware" sensor), which is a different number.
+`esphome: project: version`. Home Assistant shows it on the device page, and the `Version` sensor
+publishes it, which the board's page shows; the ESPHome version (the "Firmware" sensor) is a
+different number.
 
 ## Versions
 

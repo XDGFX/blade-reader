@@ -92,3 +92,27 @@ test("a new password is 8 to 64 printable ASCII characters, typed the same twice
   assert.match(passwordProblem("tab\there!", "tab\there!"), /US keyboard/)
   assert.match(passwordProblem("12345678", "12345679"), /don't match/)
 })
+
+test("the release version is read apart from ESPHome's", () => {
+  const y = yoke({ ...board(), "text_sensor/Version": "v0.5.0", "text_sensor/Firmware": "2026.10.2 (config hash 0x8897779a)" })
+  assert.equal(y.system.version, "v0.5.0")
+  assert.equal(y.system.firmware, "2026.10.2 (config hash 0x8897779a)")
+})
+
+// An update entity's message carries the latest version as its value and the state apart. As in
+// yoke() above, the model goes back through JSON to shed the page context's prototypes.
+const withUpdate = (latest, state) => {
+  const store = newStore()
+  receive(store, { id: "update/Firmware Update", value: latest, state }, 0)
+  return JSON.parse(JSON.stringify(readYoke(store, 0))).system.update
+}
+
+test("an available update is offered with its version, and shown while it installs", () => {
+  assert.deepEqual(withUpdate("v0.6.0", "UPDATE AVAILABLE"), { latest: "v0.6.0", state: "available" })
+  assert.deepEqual(withUpdate("v0.6.0", "INSTALLING"), { latest: "v0.6.0", state: "installing" })
+})
+
+test("no update is offered when there is none, or no update entity", () => {
+  assert.equal(withUpdate("v0.5.0", "NO UPDATE"), null)
+  assert.equal(yoke(board()).system.update, null)
+})

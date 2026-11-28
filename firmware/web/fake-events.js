@@ -59,6 +59,11 @@
     send("sensor", "Wi-Fi Signal", -61);
     send("sensor", "Uptime", fake.uptime);
     send("text_sensor", "Firmware", "2026.10.2 (fake)");
+    // The Update scenario offers v0.6.0, installs it for 5 s once asked, then runs it.
+    const installed = fake.installAt != null && fake.t - fake.installAt >= 5;
+    send("text_sensor", "Version", installed ? "v0.6.0" : "v0.5.0");
+    const update = s !== "update" || installed ? "NO UPDATE" : fake.installAt != null ? "INSTALLING" : "UPDATE AVAILABLE";
+    send("update", "Firmware Update", s === "update" ? "v0.6.0" : "v0.5.0", update);
     for (let n = 1; n <= 12; n++) {
       const isDead = dead.includes(n);
       const I = isDead ? 0 : range.includes(n) ? 31.4 : BASE_A[n - 1] * (1 + Math.sin((fake.t + n) / 5) * 0.04);
@@ -85,6 +90,11 @@
       const set = (sessionStorage.getItem("fakePassword") || qs.get("password")) === "set";
       return Promise.resolve(Response.json({ set }));
     }
+    if (/^\/update\/.+\/install$/.test(url)) {
+      fake.installAt = fake.t;
+      tick();
+      return Promise.resolve(new Response(null, { status: 200 }));
+    }
     const m = /^\/button\/(.+)\/press$/.exec(url);
     if (!m) return realFetch(url, opts);
     const name = decodeURIComponent(m[1]);
@@ -96,7 +106,7 @@
   window.EventSource = FakeEventSource;
 
   function setScenario(s) {
-    Object.assign(fake, { scenario: s, cleared: false, t: 0, uptime: 1140 });
+    Object.assign(fake, { scenario: s, cleared: false, t: 0, uptime: 1140, installAt: null });
     qs.set("scenario", s);
     history.replaceState(null, "", `?${qs}`);
     for (const b of bar.querySelectorAll("button")) b.setAttribute("aria-pressed", b.dataset.s === s);
@@ -104,7 +114,7 @@
   }
   const bar = document.createElement("div");
   bar.style.cssText = "position:fixed;bottom:12px;left:50%;transform:translateX(-50%);z-index:9;display:flex;gap:6px;padding:6px;border-radius:999px;background:#111;box-shadow:0 6px 24px #0006;font:13px system-ui";
-  bar.innerHTML = [["normal", "Normal"], ["install", "Install mode"], ["faults", "Faults"], ["nosupply", "No supply"]]
+  bar.innerHTML = [["normal", "Normal"], ["install", "Install mode"], ["faults", "Faults"], ["nosupply", "No supply"], ["update", "Update"]]
     .map(([s, label]) => `<button data-s="${s}" style="border:0;border-radius:999px;padding:6px 10px;background:#333;color:#fff;font:inherit">${label}</button>`).join("");
   bar.addEventListener("click", (e) => e.target.dataset.s && setScenario(e.target.dataset.s));
   const style = document.createElement("style");
