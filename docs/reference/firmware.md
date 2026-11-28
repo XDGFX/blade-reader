@@ -48,6 +48,8 @@ Vout is the sensor's output, after undoing the even arm's 0.820 divider. The odd
 
 An unzeroed way borrows a zero from its own arm (odd ways 1, 3, …, 11; even ways 2, 4, …, 12): the median of the stored zeros of the ways there that have one, in Vout, taking the mean of the middle two when their count is even. If no way on its arm has a zero, it uses the nominal 1.65 V. A borrowed zero takes no tempco. It's worked out afresh from the stored zeros as they change, and nothing is stored for it: it's never the way's own zero, so the way still counts as unzeroed for Not Zeroed and install mode, and its Zero diagnostics stay unavailable. Cal decided this after testing on yoke B, where every way zeroed 7–16 mV above the nominal 1.65 V, an offset the whole arm seems to share.
 
+A way reading below 2 V reads 0 A and 0 W, unless it is over range. With no fuse there is nothing to carry current, so what its sensor reads is offset: drift since its last zero and the feed's stray field. Times the stray voltage on an empty way, that offset counted as energy. Over range is kept because a short can pull a way below 2 V while current flows. The gate is the voltage, not the live state, so a fuse just fitted reads from its first sweep at 12 V.
+
 ## Zero
 
 - **Rule:** a way that is dead for 5 s, then the mean of the next 10 s (about 70 sweeps). If the way goes live part-way, the attempt is dropped and the old zero kept. The rule is the same at install and in service. ([#113](https://github.com/XDGFX/blade-reader/issues/113))
@@ -84,7 +86,7 @@ The gain is nominal: 44 mV/A. Each way has a trim, which starts at 1.0. The API 
 
 ## Energy
 
-Each way keeps a signed 64-bit integer total in mWs, integrated from V × I on every sweep. It's published in Wh, with `device_class: energy` and `state_class: total`, alongside the way's current and power. Being signed, noise around 0 A cancels rather than piling up; being an integer, a large total still gains a standby-sized sweep. `dump_state` logs each total in mWs. An unzeroed way counts from boot, against its borrowed or nominal zero. Cal decided this after testing on yoke B, replacing the earlier rule that held a way's total until its first zero. ([#111](https://github.com/XDGFX/blade-reader/issues/111))
+Each way keeps a signed 64-bit integer total in mWs, integrated from V × I on every sweep, so a way below 2 V adds nothing (see Current). It's published in Wh, with `device_class: energy` and `state_class: total`, alongside the way's current and power. Being signed, noise around 0 A cancels rather than piling up; being an integer, a large total still gains a standby-sized sweep. `dump_state` logs each total in mWs. An unzeroed way counts from boot, against its borrowed or nominal zero. Cal decided this after testing on yoke B, replacing the earlier rule that held a way's total until its first zero. ([#111](https://github.com/XDGFX/blade-reader/issues/111))
 
 ## Faults
 

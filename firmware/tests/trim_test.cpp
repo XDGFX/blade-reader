@@ -9,9 +9,11 @@ using namespace blade_test;
 
 namespace {
 
-// Every way dead with its sensor at the nominal zero, way 1 (odd arm) at 10 A by the nominal gain.
+// Every way dead with its sensor at the nominal zero but way 1 (odd arm), at 12 V and 10 A by the
+// nominal gain.
 Sweep ten_amp_sweep() {
   Sweep s = quiet_sweep();
+  set_volts(s, 1, 12.0f);
   set_amps(s, 1, 10.0f);
   return s;
 }

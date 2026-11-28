@@ -103,3 +103,33 @@ TEST_CASE("an energy total of another format version reads as zero") {
   bytes[field_at(bytes, ENERGY_FIELD_TOTAL) + FIELD_VERSION_AT] = ENERGY_TOTAL_FIELD_VERSION + 1;
   CHECK(decode_energy(bytes).mws == 0);
 }
+
+TEST_CASE("a way below DEAD_V reads no current and counts no energy") {
+  FakeStorage storage;
+  Core core;
+  core.start(storage);
+  // Way 1 has no fuse: 0.5 V of stray voltage, its sensor 30 mA off its zero.
+  Sweep s = quiet_sweep();
+  set_volts(s, 1, 0.5f);
+  set_amps(s, 1, 0.03f);
+  Readings r = run(core, s, 0, ZERO_DEAD_MS - SWEEP_MS);
+  CHECK_FALSE(r.way[0].live);
+  CHECK(r.way[0].current_a == 0.0f);
+  CHECK(r.way[0].power_w == 0.0f);
+  CHECK(r.way[0].mean_current_a == 0.0f);
+  CHECK(r.way[0].mean_power_w == 0.0f);
+  CHECK(core.energy(0).mws == 0);
+}
+
+TEST_CASE("a way pulled below DEAD_V by a short still reads its current once over range") {
+  FakeStorage storage;
+  Core core;
+  core.start(storage);
+  Sweep s = quiet_sweep();
+  set_volts(s, 1, 0.5f);
+  set_amps(s, 1, 35.0f);
+  Readings r = run(core, s, 0, OVER_RANGE_AFTER_MS);
+  CHECK(r.faults.way[0][WAY_OVER_RANGE]);
+  CHECK(r.way[0].current_a == doctest::Approx(35.0f));
+  CHECK(r.way[0].power_w == doctest::Approx(17.5f));
+}
