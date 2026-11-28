@@ -10,8 +10,6 @@
 substitutions:
   name: blade-reader
   friendly_name: Blade Reader
-  # CI sets this to the commit it builds; Home Assistant shows it on the device.
-  image_version: dev
 
 packages:
   yoke: !include yoke.yaml
@@ -19,9 +17,6 @@ packages:
 esphome:
   # blade-reader-1a2b3c, so two yokes on one network don't clash.
   name_add_mac_suffix: true
-  project:
-    name: xdgfx.blade-reader
-    version: ${image_version}
 
 # No network compiled in. The access point comes up until Wi-Fi is set, and again whenever the
 # network is lost for 90 s. It is open: a password in a public image protects nothing.
