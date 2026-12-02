@@ -270,11 +270,12 @@ python -m esptool --chip esp32c3 write_flash 0x0 blade-reader.factory.bin</code>
   </header>
 
   <article class="step">
-    <h3 class="cap">Pull the circuit's fuse for {{s:ZERO_DEAD_MS+ZERO_MEAN_MS}} seconds, then put it back.</h3>
+    <h3 class="cap">Pull the circuit's fuse, then put it back once the fast flashing stops.</h3>
     <div class="main art">{{art:pullFuse}}</div>
     <div class="main art">{{art:zeroTimeline}}</div>
     <div class="body">
-      <p>Put the fuse back once the fast flashing stops. The red light goes out {{s:BLOWN_CLEARS_AFTER_MS}} seconds later.</p>
+      <p>The red light flashes fast for {{s:ZERO_MEAN_MS}} seconds while the zero is taken. That starts {{s:ZERO_DEAD_MS}} seconds after the circuit goes dead, which can take half a minute or more if something on it, such as a fan slowing down, keeps it powered. Put the fuse back before the flashing stops and the old zero stays.</p>
+      <p>The red light goes out {{s:BLOWN_CLEARS_AFTER_MS}} seconds after the fuse goes back.</p>
       <p>Do the same if a circuit shows current when nothing on it is running.</p>
     </div>
   </article>

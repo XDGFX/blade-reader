@@ -59,7 +59,7 @@ A way reading below 2 V reads 0 A and 0 W, unless it is over range. With no fuse
 - Ways re-zero only when dead, never when they merely sit steady near 0 A, which would hide a standby drain.
 - The new zero, the smoothed Vbe at that moment, and when it was taken replace the stored ones and are written to flash at once.
 - A way zeros 5 s into each dead spell, then every hour it stays dead, by the same rule: the mean of the 10 s before, dropped if the way goes live. The red LED blinks fast for those 10 s. Cal added the hourly re-zero after review of [#117](https://github.com/XDGFX/blade-reader/issues/117), replacing one zero per dead spell, so an empty way keeps up with drift; each is one flash write.
-- To redo one way, pull its fuse for 15 s.
+- To redo one way, pull its fuse and leave it out until the red LED's fast blink stops. The 5 s count starts only once the way is below 2 V, and a load can hold it up: way 7's roof fan took 29 s ([#151](https://github.com/XDGFX/blade-reader/issues/151)).
 
 ### Install mode
 
