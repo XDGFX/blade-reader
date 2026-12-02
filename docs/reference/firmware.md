@@ -49,6 +49,8 @@ zero_now = zero + tempco × (Vbe_now − Vbe_at_zero)
 
 Vout is the sensor's output, after undoing the even arm's 0.820 divider. The odd arm's sensors are fitted reversed, so their output falls as load rises; the even arm's rises. A load reads positive on both arms. The zero, the tempco and the self-check are all in terms of Vout, so the published zero (mV from nominal) and a tempco read the other way round on the odd arm: a zero above nominal there is a negative current offset.
 
+Crosstalk is corrected: way *n*'s current is increased by 0.55 % of way *n*+2's, on both arms, since its sensor reads that much of its chin-side neighbour's current as a negative error. Ways 11 and 12 have no such neighbour and take no correction. The neighbour's current is the one published for it on that sweep: trimmed, corrected for its own neighbour, and 0 A below 2 V unless it is over range. The correction is made to Vout, so the zero, the tempco samples and the self-check see it too. ([#115](https://github.com/XDGFX/blade-reader/issues/115))
+
 An unzeroed way borrows a zero from its own arm (odd ways 1, 3, …, 11; even ways 2, 4, …, 12): the median of the stored zeros of the ways there that have one, in Vout, taking the mean of the middle two when their count is even. If no way on its arm has a zero, it uses the nominal 1.65 V. A borrowed zero takes no tempco. It's worked out afresh from the stored zeros as they change, and nothing is stored for it: it's never the way's own zero, so the way still counts as unzeroed for Not Zeroed and install mode, and its Zero diagnostics stay unavailable. Cal decided this after testing on yoke B, where every way zeroed 7–16 mV above the nominal 1.65 V, an offset the whole arm seems to share.
 
 A way reading below 2 V reads 0 A and 0 W, unless it is over range. With no fuse there is nothing to carry current, so what its sensor reads is offset: drift since its last zero and the feed's stray field. Times the stray voltage on an empty way, that offset counted as energy. Over range is kept because a short can pull a way below 2 V while current flows. The gate is the voltage, not the live state, so a fuse just fitted reads from its first sweep at 12 V.
@@ -57,6 +59,7 @@ A way reading below 2 V reads 0 A and 0 W, unless it is over range. With no fuse
 
 - **Rule:** a way that is dead for 5 s, then the mean of the next 10 s (about 70 sweeps). If the way goes live part-way, the attempt is dropped and the old zero kept. The rule is the same at install and in service. ([#113](https://github.com/XDGFX/blade-reader/issues/113))
 - Ways re-zero only when dead, never when they merely sit steady near 0 A, which would hide a standby drain.
+- Vout is taken with crosstalk removed (see Current), so a zero taken while the chin-side neighbour carries current is the one the way would take with it at 0 A.
 - The new zero, the smoothed Vbe at that moment, and when it was taken replace the stored ones and are written to flash at once.
 - A way zeros 5 s into each dead spell, then every hour it stays dead, by the same rule: the mean of the 10 s before, dropped if the way goes live. The red LED blinks fast for those 10 s. Cal added the hourly re-zero after review of [#117](https://github.com/XDGFX/blade-reader/issues/117), replacing one zero per dead spell, so an empty way keeps up with drift; each is one flash write.
 - To redo one way, pull its fuse and leave it out until the red LED's fast blink stops. The 5 s count starts only once the way is below 2 V, and a load can hold it up: way 7's roof fan took 29 s ([#151](https://github.com/XDGFX/blade-reader/issues/151)).
@@ -186,12 +189,12 @@ The yoke serves its own page at `http://<name>.local`, the install and fault-fin
 
 ## Known errors
 
-These are not corrected. ([#114](https://github.com/XDGFX/blade-reader/issues/114), [#110](https://github.com/XDGFX/blade-reader/issues/110), [#109](https://github.com/XDGFX/blade-reader/issues/109))
+These are not corrected, or only partly. ([#115](https://github.com/XDGFX/blade-reader/issues/115), [#114](https://github.com/XDGFX/blade-reader/issues/114), [#110](https://github.com/XDGFX/blade-reader/issues/110), [#109](https://github.com/XDGFX/blade-reader/issues/109))
 
 | Error | Size |
 | --- | --- |
 | Feed stray field, on the ways nearest where the feed leaves | about −0.24 A at a 100 A feed |
-| Crosstalk: way *n* reads part of finger *n*+2's current | up to about −0.18 A beside a 30 A neighbour |
+| Crosstalk left after the correction, beside a 30 A neighbour | within about ±0.02 A on the odd arm, from figures of −0.52 % and −0.60 %; about 0.03 A too much on the even arm, where −0.46 % ± 0.09 is a weak figure. Yoke A's odd arm and yoke B's even arm aren't measured |
 | Way 12's floor with the radio busy | about 50 mA |
 | Nominal gain (CC6905 ±3 %) | inside ±0.3 A below about 10 A; up to ±0.9 A at 30 A |
 | Radio-related zero shift | 5–17 mA on the even arm |

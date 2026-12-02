@@ -33,7 +33,9 @@ TEST_CASE("an unzeroed way reads against the median of its own arm's stored zero
   storage.put_way(2, zeroed_at(40.0f));
   Core core;
   core.start(storage);
-  Readings r = core.on_sweep(live_with(1, NOMINAL_ZERO_MV + 10.0f));
+  Sweep s = live_with(1, NOMINAL_ZERO_MV + 10.0f);
+  set_out_mv(s, 3, NOMINAL_ZERO_MV + 7.0f);  // no current beside way 1
+  Readings r = core.on_sweep(s);
   CHECK(r.way[0].current_a == doctest::Approx(0.0f));
 }
 
@@ -47,7 +49,9 @@ TEST_CASE("with an even count of zeros on its arm, an unzeroed way reads against
   storage.put_way(1, zeroed_at(-40.0f));
   Core core;
   core.start(storage);
-  Readings r = core.on_sweep(live_with(2, NOMINAL_ZERO_MV + 13.0f));
+  Sweep s = live_with(2, NOMINAL_ZERO_MV + 13.0f);
+  set_out_mv(s, 4, NOMINAL_ZERO_MV + 7.0f);  // no current beside way 2
+  Readings r = core.on_sweep(s);
   CHECK(r.way[1].current_a == doctest::Approx(0.0f));
 }
 
@@ -83,8 +87,9 @@ TEST_CASE("a borrowed zero takes no tempco") {
   storage.put_way(3, way_3);
   Core core;
   core.start(storage);
-  // 20 K above way 3's zero, so its own zero_now would move by 1.76 mV.
+  // 20 K above way 3's zero, so its own zero_now moves by 1.76 mV.
   Sweep s = live_with(1, NOMINAL_ZERO_MV + 10.0f);
+  set_out_mv(s, 3, NOMINAL_ZERO_MV + 11.76f);  // no current beside way 1
   for (float &vbe : s.vbe_mv) vbe = vbe_at_mv(ROOM_C + 20.0f);
   CHECK(core.on_sweep(s).way[0].current_a == doctest::Approx(0.0f));
 }

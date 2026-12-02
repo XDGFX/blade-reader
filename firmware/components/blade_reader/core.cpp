@@ -20,6 +20,13 @@ float current_a(int way_index, float out_mv, float zero_mv) {
   return rise_mv / GAIN_MV_PER_A;
 }
 
+// The output with crosstalk taken off, given the current in the way's chin-side neighbour. Over
+// the trim, as the trim multiplies whatever the sensor reads.
+float without_crosstalk_mv(int way_index, float out_mv, float neighbour_a, float gain_trim) {
+  float low_by_mv = CROSSTALK_FRACTION * neighbour_a * GAIN_MV_PER_A / gain_trim;
+  return on_even_arm(way_index) ? out_mv + low_by_mv : out_mv - low_by_mv;
+}
+
 // Written so NaN fails too.
 bool gain_trim_allowed(float trim) { return trim >= GAIN_TRIM_MIN && trim <= GAIN_TRIM_MAX; }
 
@@ -114,11 +121,18 @@ bool led_lit(Led led, uint32_t now_ms) {
 Readings Core::on_sweep(const Sweep &sweep) {
   Readings r{};
   track_vbe_(sweep);
-  for (int w = 0; w < WAYS; w++) {
+  // From way 12 down, so a way's chin-side neighbour already has its current.
+  for (int w = WAYS - 1; w >= 0; w--) {
     WayReading &way = r.way[w];
+    float neighbour_a = w + 2 < WAYS ? r.way[w + 2].current_a : 0.0f;
     float out_mv = sensor_out_mv(w, sweep.sense_mv[w]);
-    way.current_a = current_a(w, out_mv, zero_now_mv_(w)) * records_[w].gain_trim;
+    float corrected_mv = without_crosstalk_mv(w, out_mv, neighbour_a, records_[w].gain_trim);
+    way.current_a = current_a(w, corrected_mv, zero_now_mv_(w)) * records_[w].gain_trim;
     way.voltage_v = sweep.voltage_mv[w] * VOLTAGE_DIVIDER / 1000.0f;
+    update_over_range_(w, sweep, way.current_a);
+    // Below DEAD_V there's no fuse to carry current, so what the sensor reads is its offset. Over
+    // range is the exception: a short can pull a way below DEAD_V while current flows.
+    if (way.voltage_v < DEAD_V && !faults_.way[w][WAY_OVER_RANGE]) way.current_a = 0.0f;
     way.power_w = way.voltage_v * way.current_a;
     bool high = way.voltage_v >= LIVE_V;
     if (high && !high_[w]) high_since_ms_[w] = sweep.now_ms;
@@ -128,7 +142,7 @@ Readings Core::on_sweep(const Sweep &sweep) {
     if (live != live_[w]) changed_at_ms_[w] = live ? high_since_ms_[w] : sweep.now_ms;
     live_[w] = live;
     way.live = live;
-    way.new_zero = track_zero_(w, sweep, out_mv);
+    way.new_zero = track_zero_(w, sweep, corrected_mv);
     if (way.new_zero) way.self_check = self_checks_[w];
   }
   for (int d = 0; d < DIODES; d++) {
@@ -136,13 +150,6 @@ Readings Core::on_sweep(const Sweep &sweep) {
   }
   update_faults_(sweep, r);
   r.faults = faults_;
-  // Below DEAD_V there's no fuse to carry current, so what the sensor reads is its offset. Over
-  // range is the exception: a short can pull a way below DEAD_V while current flows.
-  for (int w = 0; w < WAYS; w++) {
-    if (r.way[w].voltage_v >= DEAD_V || faults_.way[w][WAY_OVER_RANGE]) continue;
-    r.way[w].current_a = 0.0f;
-    r.way[w].power_w = 0.0f;
-  }
   integrate_energy_(r, sweep.now_ms);
   update_install_mode_(sweep.now_ms);
   LedCauses causes{false, faults_.any(), false};
@@ -358,6 +365,20 @@ void Core::clear_faults() {
   }
 }
 
+void Core::update_over_range_(int w, const Sweep &sweep, float current_a) {
+  uint32_t now_ms = sweep.now_ms;
+  bool over = std::fabs(current_a) > OVER_RANGE_A;
+  bool clipped = sweep.sense_clipped[w];
+  if (over && !over_[w]) over_since_ms_[w] = now_ms;
+  over_[w] = over;
+  if (over || clipped) out_of_range_at_ms_[w] = now_ms;
+  if (clipped || (over && now_ms - over_since_ms_[w] >= OVER_RANGE_AFTER_MS)) {
+    faults_.way[w][WAY_OVER_RANGE] = true;
+  } else if (now_ms - out_of_range_at_ms_[w] >= OVER_RANGE_CLEARS_AFTER_MS) {
+    faults_.way[w][WAY_OVER_RANGE] = false;
+  }
+}
+
 void Core::update_faults_(const Sweep &sweep, const Readings &r) {
   uint32_t now_ms = sweep.now_ms;
   float hottest_c = r.diode_c[0];
@@ -367,19 +388,6 @@ void Core::update_faults_(const Sweep &sweep, const Readings &r) {
     faults_.over_temperature = true;
   } else if (hottest_c <= over_temperature_c_ - OVER_TEMPERATURE_CLEARS_K) {
     faults_.over_temperature = false;
-  }
-
-  for (int w = 0; w < WAYS; w++) {
-    bool over = std::fabs(r.way[w].current_a) > OVER_RANGE_A;
-    bool clipped = sweep.sense_clipped[w];
-    if (over && !over_[w]) over_since_ms_[w] = now_ms;
-    over_[w] = over;
-    if (over || clipped) out_of_range_at_ms_[w] = now_ms;
-    if (clipped || (over && now_ms - over_since_ms_[w] >= OVER_RANGE_AFTER_MS)) {
-      faults_.way[w][WAY_OVER_RANGE] = true;
-    } else if (now_ms - out_of_range_at_ms_[w] >= OVER_RANGE_CLEARS_AFTER_MS) {
-      faults_.way[w][WAY_OVER_RANGE] = false;
-    }
   }
 
   bool any_live = false;
