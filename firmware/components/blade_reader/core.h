@@ -179,6 +179,7 @@ class Core {
   float borrowed_zero_mv_(int way_index) const;
   void save_(int way_index);
   void integrate_energy_(Readings &r, uint32_t now_ms);
+  void update_over_range_(int way_index, const Sweep &sweep, float current_a);
   void update_faults_(const Sweep &sweep, const Readings &r);
   void update_install_mode_(uint32_t now_ms);
 
