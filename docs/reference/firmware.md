@@ -49,7 +49,7 @@ zero_now = zero + tempco × (Vbe_now − Vbe_at_zero)
 
 Vout is the sensor's output, after undoing the even arm's 0.820 divider. The odd arm's sensors are fitted reversed, so their output falls as load rises; the even arm's rises. A load reads positive on both arms. The zero, the tempco and the self-check are all in terms of Vout, so the published zero (mV from nominal) and a tempco read the other way round on the odd arm: a zero above nominal there is a negative current offset.
 
-Crosstalk is corrected: way *n*'s current is increased by 0.55 % of way *n*+2's, on both arms, since its sensor reads that much of its chin-side neighbour's current as a negative error. Ways 11 and 12 have no such neighbour and take no correction. The neighbour's current is the one published for it on that sweep: trimmed, corrected for its own neighbour, and 0 A below 2 V unless it is over range. The correction is made to Vout, so the zero, the tempco samples and the self-check see it too. ([#115](https://github.com/XDGFX/blade-reader/issues/115))
+Crosstalk is corrected: way *n*'s current is increased by a fraction of way *n*+2's, since its sensor reads that much of its chin-side neighbour's current as a negative error. The fraction is 0.55 % on the odd arm and 0.30 % on the even. Ways 11 and 12 have no such neighbour and take no correction. The neighbour's current is the one published for it on that sweep: trimmed, corrected for its own neighbour, and 0 A below 2 V unless it is over range. The correction is made to Vout, so the zero, the tempco samples and the self-check see it too. ([#115](https://github.com/XDGFX/blade-reader/issues/115), [#153](https://github.com/XDGFX/blade-reader/issues/153))
 
 An unzeroed way borrows a zero from its own arm (odd ways 1, 3, …, 11; even ways 2, 4, …, 12): the median of the stored zeros of the ways there that have one, in Vout, taking the mean of the middle two when their count is even. If no way on its arm has a zero, it uses the nominal 1.65 V. A borrowed zero takes no tempco. It's worked out afresh from the stored zeros as they change, and nothing is stored for it: it's never the way's own zero, so the way still counts as unzeroed for Not Zeroed and install mode, and its Zero diagnostics stay unavailable. Cal decided this after testing on yoke B, where every way zeroed 7–16 mV above the nominal 1.65 V, an offset the whole arm seems to share.
 
@@ -189,12 +189,12 @@ The yoke serves its own page at `http://<name>.local`, the install and fault-fin
 
 ## Known errors
 
-These are not corrected, or only partly. ([#115](https://github.com/XDGFX/blade-reader/issues/115), [#114](https://github.com/XDGFX/blade-reader/issues/114), [#110](https://github.com/XDGFX/blade-reader/issues/110), [#109](https://github.com/XDGFX/blade-reader/issues/109))
+These are not corrected, or only partly. ([#115](https://github.com/XDGFX/blade-reader/issues/115), [#153](https://github.com/XDGFX/blade-reader/issues/153), [#114](https://github.com/XDGFX/blade-reader/issues/114), [#110](https://github.com/XDGFX/blade-reader/issues/110), [#109](https://github.com/XDGFX/blade-reader/issues/109))
 
 | Error | Size |
 | --- | --- |
 | Feed stray field, on the ways nearest where the feed leaves | about −0.24 A at a 100 A feed |
-| Crosstalk left after the correction, beside a 30 A neighbour | within about ±0.02 A on the odd arm, from figures of −0.52 % and −0.60 %; about 0.03 A too much on the even arm, where −0.46 % ± 0.09 is a weak figure. Yoke A's odd arm and yoke B's even arm aren't measured |
+| Crosstalk left after the correction, beside a 30 A neighbour | within about ±0.02 A on the odd arm, from figures of −0.52 % and −0.60 %; within about ±0.01 A on the even arm, from −0.30 % ± 0.006 over 180 steps on yoke A's way 6. Yoke A's odd arm and yoke B's even arm aren't measured |
 | Way 12's floor with the radio busy | about 50 mA |
 | Nominal gain (CC6905 ±3 %) | inside ±0.3 A below about 10 A; up to ±0.9 A at 30 A |
 | Radio-related zero shift | 5–17 mA on the even arm |

@@ -23,8 +23,10 @@ float current_a(int way_index, float out_mv, float zero_mv) {
 // The output with crosstalk taken off, given the current in the way's chin-side neighbour. Over
 // the trim, as the trim multiplies whatever the sensor reads.
 float without_crosstalk_mv(int way_index, float out_mv, float neighbour_a, float gain_trim) {
-  float low_by_mv = CROSSTALK_FRACTION * neighbour_a * GAIN_MV_PER_A / gain_trim;
-  return on_even_arm(way_index) ? out_mv + low_by_mv : out_mv - low_by_mv;
+  bool even = on_even_arm(way_index);
+  float fraction = even ? CROSSTALK_FRACTION_EVEN : CROSSTALK_FRACTION_ODD;
+  float low_by_mv = fraction * neighbour_a * GAIN_MV_PER_A / gain_trim;
+  return even ? out_mv + low_by_mv : out_mv - low_by_mv;
 }
 
 // Written so NaN fails too.

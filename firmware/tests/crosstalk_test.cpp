@@ -7,16 +7,19 @@ using namespace blade_test;
 
 namespace {
 
-// A neighbour's load, and the shift it gives the way it disturbs: 0.55 % of it, negative.
 constexpr float LOAD_A = 10.0f;
-constexpr float SHIFT_A = -0.055f;
+
+// The shift a LOAD_A neighbour gives way `way`, which is on its arm's crosstalk fraction.
+float shift_a(int way) {
+  return -(way % 2 == 0 ? CROSSTALK_FRACTION_EVEN : CROSSTALK_FRACTION_ODD) * LOAD_A;
+}
 
 // Sets way `way` live at 12 V carrying LOAD_A, and way `way` − 2's sensor to its crosstalk with no
 // current of its own.
 void load_neighbour(Sweep &s, int way) {
   set_volts(s, way, 12.0f);
   set_amps(s, way, LOAD_A);
-  set_amps(s, way - 2, SHIFT_A);
+  set_amps(s, way - 2, shift_a(way - 2));
 }
 
 }  // namespace
@@ -79,7 +82,7 @@ TEST_CASE("the correction follows the neighbour's published current") {
     core.set_gain_trim(7, 1.1f);
     core.set_gain_trim(5, 0.9f);
     set_amps(s, 8, LOAD_A / 1.1f);
-    set_amps(s, 6, SHIFT_A / 0.9f);
+    set_amps(s, 6, shift_a(6) / 0.9f);
   }
   Readings r = core.on_sweep(s);
   CHECK(std::fabs(r.way[4].current_a) < 0.0005f);

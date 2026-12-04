@@ -15,7 +15,8 @@ constexpr float NOMINAL_ZERO_MV = 1650.0f;
 constexpr float GAIN_MV_PER_A = 44.0f;
 
 // Crosstalk: way n's sensor reads this much of way n+2's current, as a negative error.
-constexpr float CROSSTALK_FRACTION = 0.0055f;
+constexpr float CROSSTALK_FRACTION_ODD = 0.0055f;
+constexpr float CROSSTALK_FRACTION_EVEN = 0.0030f;
 
 // Each way's gain trim, set over the API, must lie within these.
 constexpr float GAIN_TRIM_MIN = 0.90f;
