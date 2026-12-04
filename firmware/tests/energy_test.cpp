@@ -30,6 +30,8 @@ TEST_CASE("an unzeroed way counts energy from boot against its borrowed zero") {
   // Way 1 at 12 V, its sensor 2 A below the borrowed zero.
   Sweep s = way_1_sweep(0, 0.0f);
   s.sense_mv[0] = NOMINAL_ZERO_MV + 10.0f - 2.0f * GAIN_MV_PER_A;
+  // The dead ways read their zeros, so the arm shows no shift.
+  for (int way = 3; way <= WAYS; way += 2) s.sense_mv[way - 1] = NOMINAL_ZERO_MV + 10.0f;
   Readings r = run(core, s, 0, 100 * SWEEP_MS);
   // 24 W over 100 sweeps of 140 ms is 336 000 mWs.
   CHECK(core.energy(0).mws == doctest::Approx(336000).epsilon(0.001));

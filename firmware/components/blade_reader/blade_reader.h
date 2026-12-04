@@ -71,6 +71,7 @@ class BladeReader : public Component {
   void set_diode(blade_core::Diode diode, Arm arm, uint8_t channel, sensor::Sensor *temperature);
   void set_spare(blade_core::Spare spare, Arm arm, uint8_t channel, sensor::Sensor *level);
   void set_panel_voltage_sensor(sensor::Sensor *s) { this->panel_voltage_ = s; }
+  void set_shift_sensor(Arm arm, sensor::Sensor *s) { this->shifts_[arm] = s; }
   void set_zero_sensors(uint8_t way, sensor::Sensor *mv, sensor::Sensor *temperature, sensor::Sensor *time) {
     this->zeros_[way - 1] = {mv, temperature, time};
   }
@@ -132,6 +133,7 @@ class BladeReader : public Component {
   Tap spare_taps_[blade_core::SPARES]{};
   sensor::Sensor *spares_[blade_core::SPARES]{};
   sensor::Sensor *panel_voltage_{nullptr};
+  sensor::Sensor *shifts_[ARMS]{};
   ZeroEntities zeros_[blade_core::WAYS]{};
   sensor::Sensor *gain_trims_[blade_core::WAYS]{};
   text_sensor::TextSensor *not_zeroed_{nullptr};

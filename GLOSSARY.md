@@ -46,6 +46,15 @@ A way's sensor reading at no current, taken while the way is dead and subtracted
 reading after.
 _Avoid_: Offset, calibration (for the zero alone)
 
+**Shift**:
+The change in reading that every sensor on an arm shares, moving through the day, measured from
+the arm's dead ways and taken off every way on it.
+_Avoid_: Common mode, drift (for the shared part alone)
+
+**Reference**:
+A dead way whose sensor measures its arm's shift, against the zero it joined with.
+_Avoid_: Reference channel (for a way)
+
 **Install mode**:
 The period after start-up, while any way has no zero, in which the yoke prompts for fuses to be
 pulled or moved until every way has one.
