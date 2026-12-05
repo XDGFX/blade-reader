@@ -13,6 +13,7 @@
 
 namespace blade_core {
 
+enum Arm { ARM_ODD, ARM_EVEN, ARMS };
 enum Diode { DIODE_CHIN, DIODE_ODD_ARM, DIODE_EVEN_ARM, DIODES };
 enum Spare { SPARE_ODD_ARM, SPARE_EVEN_ARM, SPARES };
 
@@ -106,6 +107,8 @@ struct Readings {
   float panel_voltage_v;
   float diode_c[DIODES];
   float spare_mv[SPARES];
+  // Each arm's shift in Vout, as every reading on it has had it taken off.
+  float shift_mv[ARMS];
   // The red LED's pattern.
   Led led;
 };
@@ -175,7 +178,10 @@ class Core {
   bool track_zero_(int way_index, const Sweep &sweep, float out_mv);
   SelfCheck learn_tempco_(int way_index, const Zero &taken);
   void track_vbe_(const Sweep &sweep);
+  void track_reference_(int way_index, const WayReading &way, uint32_t now_ms);
+  void update_shift_(const float corrected_mv[WAYS]);
   float zero_now_mv_(int way_index) const;
+  float zero_at_vbe_now_mv_(int way_index, const Zero &zero) const;
   float borrowed_zero_mv_(int way_index) const;
   void save_(int way_index);
   void integrate_energy_(Readings &r, uint32_t now_ms);
@@ -197,6 +203,19 @@ class Core {
   double vbe_mv_{0};
   bool vbe_tracked_{false};
   uint32_t vbe_at_ms_{0};
+  // A way's part in measuring its arm's shift: whether it reads below DEAD_V and since when, and
+  // whether it is a reference, against the zero it joined with.
+  struct Reference {
+    bool low{false};
+    uint32_t low_since_ms{0};
+    bool on{false};
+    Zero zero{};
+  };
+
+  // The shift in Vout every sensor on an arm shares, which every reading on it has taken off.
+  float shift_mv_[ARMS]{};
+  bool shift_measured_[ARMS]{};
+  Reference references_[WAYS];
   // The self-check each way's latest zero made.
   SelfCheck self_checks_[WAYS]{};
   EnergyRecord energy_[WAYS];

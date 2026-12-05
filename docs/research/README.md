@@ -18,5 +18,6 @@ the strip, rev A, are left out; they are at the tag `rev-a-strip`.
 | [`economic-pcba-wifi-mcu.md`](economic-pcba-wifi-mcu.md) | Which Wi-Fi modules and chips JLC places under Economic PCBA, and what each costs |
 | [`yoke-or-strips.md`](yoke-or-strips.md) | One yoke per 12-way panel against two strips, and why the yoke was chosen |
 | [`usb-socket-edge-and-plug.md`](usb-socket-edge-and-plug.md) | The TYPE-C-31-M-12's datasheet edge line against the socket as placed, the room a USB-C plug needs off the bulkhead, and what the fit scripts need for its stake slots |
+| [`shift.md`](shift.md) | The shift every sensor on a yoke shares: a day of yoke A's raw readings, its likely cause, and how the correction from dead ways was chosen |
 
 "Way monitor" was the working name before the project became Blade Reader.

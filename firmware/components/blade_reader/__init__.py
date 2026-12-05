@@ -107,6 +107,11 @@ SPARES = [
     ("odd_arm", Spare.SPARE_ODD_ARM, Arm.ODD_ARM, "Spare: Odd Arm"),
     ("even_arm", Spare.SPARE_EVEN_ARM, Arm.EVEN_ARM, "Spare: Even Arm"),
 ]
+# (entity key, arm, entity name): each arm's board-wide shift, as the core took it off.
+SHIFTS = [
+    ("shift_odd_arm", Arm.ODD_ARM, "Shift: Odd Arm"),
+    ("shift_even_arm", Arm.EVEN_ARM, "Shift: Even Arm"),
+]
 
 MUX_CHANNEL = cv.int_range(min=0, max=15)
 HIDDEN_DIAGNOSTIC = {CONF_DISABLED_BY_DEFAULT: True}
@@ -152,6 +157,13 @@ TEMPERATURE = sensor.sensor_schema(
 SPARE = sensor.sensor_schema(
     unit_of_measurement=UNIT_MILLIVOLT,
     accuracy_decimals=0,
+    device_class=DEVICE_CLASS_VOLTAGE,
+    state_class=STATE_CLASS_MEASUREMENT,
+    entity_category=ENTITY_CATEGORY_DIAGNOSTIC,
+)
+SHIFT = sensor.sensor_schema(
+    unit_of_measurement=UNIT_MILLIVOLT,
+    accuracy_decimals=2,
     device_class=DEVICE_CLASS_VOLTAGE,
     state_class=STATE_CLASS_MEASUREMENT,
     entity_category=ENTITY_CATEGORY_DIAGNOSTIC,
@@ -230,6 +242,7 @@ def _make_entities(config):
             key: SPARE({CONF_NAME: name, **HIDDEN_DIAGNOSTIC})
             for key, _, _, name in SPARES
         },
+        "shifts": {key: SHIFT({CONF_NAME: name}) for key, _, name in SHIFTS},
     }
     return config
 
@@ -382,6 +395,8 @@ async def to_code(config):
     for key, spare, arm, _ in SPARES:
         level = await sensor.new_sensor(entities["spares"][key])
         cg.add(var.set_spare(spare, arm, config[CONF_SPARES][key], level))
+    for key, arm, _ in SHIFTS:
+        cg.add(var.set_shift_sensor(arm, await sensor.new_sensor(entities["shifts"][key])))
     cg.add(
         var.set_panel_voltage_sensor(
             await sensor.new_sensor(entities["panel_voltage"])

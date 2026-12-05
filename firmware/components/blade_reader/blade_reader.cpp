@@ -208,6 +208,8 @@ void BladeReader::publish_(const blade_core::Readings &r) {
     this->diodes_[d]->publish_state(r.diode_c[d]);
   for (int i = 0; i < blade_core::SPARES; i++)
     this->spares_[i]->publish_state(r.spare_mv[i]);
+  for (int arm = 0; arm < ARMS; arm++)
+    this->shifts_[arm]->publish_state(r.shift_mv[arm]);
 }
 
 void BladeReader::publish_zero_(int w) {

@@ -8,6 +8,7 @@ namespace blade_core {
 namespace {
 
 bool on_even_arm(int way_index) { return (way_index + 1) % 2 == 0; }
+Arm arm_of(int way_index) { return on_even_arm(way_index) ? ARM_EVEN : ARM_ODD; }
 
 // The sensor's output, undoing the even arm's divider.
 float sensor_out_mv(int way_index, float sense_mv) {
@@ -123,13 +124,15 @@ bool led_lit(Led led, uint32_t now_ms) {
 Readings Core::on_sweep(const Sweep &sweep) {
   Readings r{};
   track_vbe_(sweep);
+  // Each way's Vout with crosstalk and its arm's shift taken off, which is what zeros are taken in.
+  float corrected_mv[WAYS];
   // From way 12 down, so a way's chin-side neighbour already has its current.
   for (int w = WAYS - 1; w >= 0; w--) {
     WayReading &way = r.way[w];
     float neighbour_a = w + 2 < WAYS ? r.way[w + 2].current_a : 0.0f;
     float out_mv = sensor_out_mv(w, sweep.sense_mv[w]);
-    float corrected_mv = without_crosstalk_mv(w, out_mv, neighbour_a, records_[w].gain_trim);
-    way.current_a = current_a(w, corrected_mv, zero_now_mv_(w)) * records_[w].gain_trim;
+    corrected_mv[w] = without_crosstalk_mv(w, out_mv, neighbour_a, records_[w].gain_trim) - shift_mv_[arm_of(w)];
+    way.current_a = current_a(w, corrected_mv[w], zero_now_mv_(w)) * records_[w].gain_trim;
     way.voltage_v = sweep.voltage_mv[w] * VOLTAGE_DIVIDER / 1000.0f;
     update_over_range_(w, sweep, way.current_a);
     // Below DEAD_V there's no fuse to carry current, so what the sensor reads is its offset. Over
@@ -144,9 +147,12 @@ Readings Core::on_sweep(const Sweep &sweep) {
     if (live != live_[w]) changed_at_ms_[w] = live ? high_since_ms_[w] : sweep.now_ms;
     live_[w] = live;
     way.live = live;
-    way.new_zero = track_zero_(w, sweep, corrected_mv);
+    way.new_zero = track_zero_(w, sweep, corrected_mv[w]);
     if (way.new_zero) way.self_check = self_checks_[w];
+    track_reference_(w, way, sweep.now_ms);
   }
+  update_shift_(corrected_mv);
+  for (int arm = 0; arm < ARMS; arm++) r.shift_mv[arm] = shift_mv_[arm];
   for (int d = 0; d < DIODES; d++) {
     r.diode_c[d] = diode_c(sweep.vbe_mv[d]);
   }
@@ -235,6 +241,44 @@ bool Core::track_zero_(int w, const Sweep &sweep, float out_mv) {
   return true;
 }
 
+// A way below DEAD_V carries no current, so it is a reference for its arm's shift. It keeps the
+// first zero of its dead spell, as hourly re-zeros would let the shift's level walk; after a boot
+// it joins on its stored zero, which carries the level over.
+void Core::track_reference_(int w, const WayReading &way, uint32_t now_ms) {
+  Reference &ref = references_[w];
+  if (way.voltage_v >= DEAD_V || faults_.way[w][WAY_OVER_RANGE]) {
+    ref = {};
+    return;
+  }
+  if (!ref.low) {
+    ref.low = true;
+    ref.low_since_ms = now_ms;
+  }
+  if (ref.on) return;
+  bool from_flash = !shift_measured_[arm_of(w)] && records_[w].zero.taken && now_ms - ref.low_since_ms >= ZERO_DEAD_MS;
+  if (way.new_zero || from_flash) {
+    ref.on = true;
+    ref.zero = records_[w].zero;
+  }
+}
+
+// Each arm's shift is the median of its references' readings against their zeros, tempco
+// included, or the last one while the arm has none. It applies from the next sweep.
+void Core::update_shift_(const float corrected_mv[WAYS]) {
+  float used_mv[ARMS];
+  for (int arm = 0; arm < ARMS; arm++) used_mv[arm] = shift_mv_[arm];
+  for (int arm = 0; arm < ARMS; arm++) {
+    Median readings;
+    for (int w = arm; w < WAYS; w += 2) {
+      const Reference &ref = references_[w];
+      if (ref.on) readings.add(corrected_mv[w] + used_mv[arm] - zero_at_vbe_now_mv_(w, ref.zero));
+    }
+    if (readings.empty()) continue;
+    shift_mv_[arm] = readings.value();
+    shift_measured_[arm] = true;
+  }
+}
+
 // Smooths the Vbe that temperature tracking follows, starting from the first sweep's.
 void Core::track_vbe_(const Sweep &sweep) {
   float raw_mv = sweep.vbe_mv[DIODE_EVEN_ARM];
@@ -254,8 +298,12 @@ void Core::track_vbe_(const Sweep &sweep) {
 float Core::zero_now_mv_(int w) const {
   const WayRecord &record = records_[w];
   if (!record.zero.taken) return borrowed_zero_mv_(w);
-  float k = (vbe_mv_ - record.zero.vbe_mv) / VBE_MV_PER_C;
-  return record.zero.mv + record.tempco.applied_ma_per_k() * k * GAIN_MV_PER_A / 1000.0f;
+  return zero_at_vbe_now_mv_(w, record.zero);
+}
+
+float Core::zero_at_vbe_now_mv_(int w, const Zero &zero) const {
+  float k = (vbe_mv_ - zero.vbe_mv) / VBE_MV_PER_C;
+  return zero.mv + records_[w].tempco.applied_ma_per_k() * k * GAIN_MV_PER_A / 1000.0f;
 }
 
 // The median of the stored zeros on the way's arm, with no tempco, or the nominal zero if none of
