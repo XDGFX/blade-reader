@@ -13,7 +13,7 @@ dead ways was chosen ([#155](https://github.com/XDGFX/blade-reader/issues/155)).
   connected.
 - `data/yokes-ab-raw-2026-12-05.txt.gz`: both yokes on main at `d29874b`, 5 Dec 11:21 to
   6 Dec 11:21 AEDT, from the validation run before `v0.7.0`. Each line starts with the yoke, A or
-  B, then the time and epoch seconds. Each `RAW` line holds the same fields as above, then `SH`
+  B, then the day and time in AEST (the recorder's clock) and epoch seconds. Each `RAW` line holds the same fields as above, then `SH`
   and the odd and even arms' shift in mV, then `CUR` and the twelve ways' published currents.
   The `zeroed` lines are each zero as it was taken. With the shift taken off, it gave the
   crosstalk fractions in the firmware reference's known errors.
