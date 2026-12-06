@@ -196,7 +196,8 @@ These are not corrected, or only partly. ([#115](https://github.com/XDGFX/blade-
 | Error | Size |
 | --- | --- |
 | Feed stray field, on the ways nearest where the feed leaves | about −0.24 A at a 100 A feed |
-| Crosstalk left after the correction, beside a 30 A neighbour | within about ±0.02 A on the odd arm, from figures of −0.52 % and −0.60 %; within about ±0.01 A on the even arm, from −0.30 % ± 0.006 over 180 steps on yoke A's way 6. Yoke A's odd arm and yoke B's even arm aren't measured |
+| Crosstalk left after the correction, beside a 30 A neighbour | within about ±0.02 A on the odd arm, from −0.52 %, −0.60 % and −0.556 % ± 0.002 on yoke B; within about ±0.02 A on the even arm, from −0.31 % ± 0.006 on yoke A and −0.36 % ± 0.06 on yoke B. Yoke A's odd arm isn't measured |
+| Way 10's crosstalk from way 12, at the arm's root | reads about 0.4 % of way 12's current low: −0.71 % ± 0.07 on yoke B, against the even arm's 0.30 %. 0.12 A at 30 A |
 | Way 12's floor with the radio busy | about 50 mA |
 | Nominal gain (CC6905 ±3 %) | inside ±0.3 A below about 10 A; up to ±0.9 A at 30 A |
 | Radio-related zero shift | 5–17 mA on the even arm |

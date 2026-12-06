@@ -11,7 +11,13 @@ dead ways was chosen ([#155](https://github.com/XDGFX/blade-reader/issues/155)).
   GND-tied mux channels. Taken from a debug build that logged these means as `RAW` lines.
 - Ways 5, 7, 8 and 11 were live all day; the rest were dead. Way 5 is fused with nothing
   connected.
-- `data/common_mode.py` replays it:
+- `data/yokes-ab-raw-2026-12-05.txt.gz`: both yokes on main at `d29874b`, 5 Dec 11:21 to
+  6 Dec 11:21 AEDT, from the validation run before `v0.7.0`. Each line starts with the yoke, A or
+  B, then the time and epoch seconds. Each `RAW` line holds the same fields as above, then `SH`
+  and the odd and even arms' shift in mV, then `CUR` and the twelve ways' published currents.
+  The `zeroed` lines are each zero as it was taken. With the shift taken off, it gave the
+  crosstalk fractions in the firmware reference's known errors.
+- `data/common_mode.py` replays the first file:
   `uv run --with pandas --with numpy python -I docs/research/data/common_mode.py docs/research/data/yoke-a-raw-2026-12-03.txt.gz`.
 
 ## Findings
