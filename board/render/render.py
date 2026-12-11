@@ -40,8 +40,8 @@ SHOTS = {
     "hero": dict(out="../docs/assets/render.jpg", cam=(0.19, 0.10, 0.05), target=(-0.02, -0.005, 0.0),
                  focus=(0.052, 0.0, 0.006), lens=60, fstop=11.0, skyline=0.07),
     # Fitted to the fuse panel, seen square on from past the chin: the ring face up.
-    "chin": dict(out="../docs/assets/render-chin.jpg", cam=(0.0, -0.358, 0.208), target=(0.0, -0.005, 0.02),
-                 focus=(0.0, -0.03, 0.02), lens=70, fstop=11.0, skyline=0.3),
+    "chin": dict(out="../docs/assets/render-chin.jpg", cam=(0.0, -0.258, 0.112), target=(0.0, -0.026, 0.0255),
+                 focus=(0.0, -0.045, 0.018), lens=70, fstop=16.0, skyline=0.3),
     "top": dict(out="render/out/top.png", cam=None, target=None, focus=None, lens=50, fstop=64.0, skyline=0),
 }
 for key, value in SHOTS[args.shot].items():
@@ -310,6 +310,94 @@ def cylinder(name, x, a, z0, z1, d, mat, parent, vertices=48):
     return o
 
 
+def threaded(name, x, a, z0, z1, d, pitch, mat, parent):
+    """A threaded stud: a core at the minor diameter and a 60° thread swept up it."""
+    minor = d - 1.08 * pitch
+    cylinder(name, x, a, z0, z1, minor, mat, parent, vertices=32)
+    mesh = bpy.data.meshes.new(name + "_thread")
+    h = 0.42 * pitch  # the flank's half-height at the root
+    mesh.from_pydata([(minor / 2 - 0.05, 0, -h), (d / 2, 0, -0.06 * pitch), (d / 2, 0, 0.06 * pitch), (minor / 2 - 0.05, 0, h)],
+                     [(0, 1), (1, 2), (2, 3)], [])
+    o = bpy.data.objects.new(name + "_thread", mesh)
+    scene.collection.objects.link(o)
+    o.location = (x, a - A_MID, z0 + pitch)
+    o.data.materials.append(mat)
+    o.parent = parent
+    screw = o.modifiers.new("helix", "SCREW")
+    screw.axis = "Z"
+    screw.screw_offset = pitch
+    screw.iterations = max(1, int((z1 - z0) / pitch) - 1)
+    screw.steps = screw.render_steps = 48
+    screw.use_smooth_shade = True
+    screw.use_normal_calculate = True
+    return o
+
+
+def pan_screw(x, a, z, parent):
+    """A #8 pan head over its lock washer, seated at z, with a Phillips recess."""
+    cylinder("washer", x, a, z, z + 0.5, 8.13, ZINC, parent)
+    head = z + 0.5
+    cylinder("screw", x, a, head, head + 1.6, 8.18, ZINC, parent)
+    bpy.ops.mesh.primitive_uv_sphere_add(radius=4.0, segments=48, ring_count=24, location=(x, a - A_MID, head + 1.6))
+    dome = bpy.context.active_object
+    dome.name = "screw_dome"
+    dome.scale.z = 1.3 / 4.0
+    dome.data.materials.append(ZINC)
+    dome.parent = parent
+    bpy.ops.object.shade_smooth()
+    for rot in (0, math.pi / 2):  # the cross, as a cutter the render doesn't see
+        bpy.ops.mesh.primitive_cube_add(size=1, location=(x, a - A_MID, head + 2.9))
+        cut = bpy.context.active_object
+        cut.scale = (4.4, 0.9, 2.6)
+        cut.rotation_euler.z = rot + math.radians(45)
+        cut.parent = parent
+        cut.hide_render = True
+        cut.display_type = "WIRE"
+        boolean = dome.modifiers.new("recess", "BOOLEAN")
+        boolean.operation = "DIFFERENCE"
+        boolean.object = cut
+
+
+def cover(parent):
+    """The panel's clear cover: a 2.5 mm shell, top at 38.57, its skirt clear of the yoke."""
+    import bmesh
+
+    bm = bmesh.new()
+    bmesh.ops.create_cube(bm, size=1.0)
+    bottom = [f for f in bm.faces if f.normal.z < -0.5]
+    bmesh.ops.delete(bm, geom=bottom, context="FACES_ONLY")
+    x0, x1, a0, a1, z0, z1 = -PANEL_HALF + 0.2, PANEL_HALF - 0.2, 0.4, PANEL_LENGTH - 0.4, 20.5, 38.57
+    for v in bm.verts:
+        v.co.x = x0 if v.co.x < 0 else x1
+        v.co.y = (a0 if v.co.y < 0 else a1) - A_MID
+        v.co.z = z0 if v.co.z < 0 else z1
+    mesh = bpy.data.meshes.new("cover")
+    bm.to_mesh(mesh)
+    o = bpy.data.objects.new("cover", mesh)
+    scene.collection.objects.link(o)
+    o.parent = parent
+    o.data.materials.append(POLYCARBONATE)
+    bevel = o.modifiers.new("round", "BEVEL")
+    bevel.width = 6.0
+    bevel.segments = 10
+    bevel.limit_method = "ANGLE"
+    shell = o.modifiers.new("shell", "SOLIDIFY")
+    shell.thickness = 2.5
+    shell.offset = -1
+    o.modifiers.new("smooth", "WEIGHTED_NORMAL")
+    for p in mesh.polygons:
+        p.use_smooth = True
+    return o
+
+
+POLYCARBONATE = bpy.data.materials.new("polycarbonate")
+POLYCARBONATE.use_nodes = True
+_pc = POLYCARBONATE.node_tree.nodes["Principled BSDF"]
+_pc.inputs["Base Color"].default_value = (0.92, 0.95, 1.0, 1)
+_pc.inputs["Transmission Weight"].default_value = 1.0
+_pc.inputs["Roughness"].default_value = 0.03
+_pc.inputs["IOR"].default_value = 1.58
+
 NYLON = material("nylon", (0.012, 0.012, 0.013), roughness=0.55)
 ZINC = material("zinc", (0.62, 0.64, 0.68), metallic=1.0, roughness=0.3)
 SLOT = material("slot", (0.0, 0.0, 0.0), roughness=1.0)
@@ -365,14 +453,11 @@ if FITTED:
             prism("pad", inner, s * (PANEL_HALF - 3.2), w - 5.55, w + 5.55, 12.0, 14.33, 14.33, METAL, panel, bevel=0.2)
             x = s * (PANEL_HALF - 8.52)
             # The way screw, over its lock washer on the board's washer ring.
-            z = 14.33 + 1.6
-            cylinder("washer", x, w, z, z + 0.5, 8.13, ZINC, panel)
-            cylinder("screw", x, w, z + 0.5, z + 3.4, 8.18, ZINC, panel)
+            pan_screw(x, w, 14.33 + 1.6, panel)
         for a in (113.54, 124.62, 135.69):
             x = s * (PANEL_HALF - 8.45)
             prism("bus", inner, s * (PANEL_HALF - 3.2), a - 4.5, a + 4.5, 12.0, 14.32, 14.32, METAL, panel, bevel=0.2)
-            cylinder("washer", x, a, 14.32, 14.82, 8.13, ZINC, panel)
-            cylinder("screw", x, a, 14.82, 17.72, 8.18, ZINC, panel)
+            pan_screw(x, a, 14.32, panel)
 
         # Fuse slots down each side of the bus, a fuse in the three rows nearest the chin.
         for row, w in enumerate(WAYS_A):
@@ -385,8 +470,10 @@ if FITTED:
     # The studs: + past the chin's end of the fuse holder, − at the far end.
     for a, d in ((11.33, 4.83), (153.0, 4.8)):
         cylinder("boss", 0, a, 12.0, 14.33, 18.0, NYLON, panel)
-        cylinder("stud", 0, a, 14.33, 26.2, d, ZINC, panel, vertices=24)
-        cylinder("nut", 0, a, 15.93, 18.83, 9.14, ZINC, panel, vertices=6)
+        threaded("stud", 0, a, 14.33, 26.2, d, 25.4 / 32, ZINC, panel)  # #10-32
+        cylinder("nut", 0, a, 14.33, 17.23, 9.14, ZINC, panel, vertices=6)  # seated: no lug in the picture
+
+    cover(panel)
 
 # The status LED, lit.
 for name in ("LED1",):
