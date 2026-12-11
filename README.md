@@ -18,13 +18,6 @@ you where it is going.
 
 > It reads blade fuses. Any resemblance to a 1982 film is the fault of whoever named it.
 
-<p align="center">
-  <picture>
-    <source media="(prefers-color-scheme: dark)" srcset="docs/assets/render-chin-graded-dark.jpg">
-    <img src="docs/assets/render-chin-graded.jpg" alt="A render of Blade Reader fitted to a fuse panel, seen square on: the board's printed end with its logo in front, the panel's clear cover behind it, black fuses under the cover and a red wire leaving each way's terminal" width="100%">
-  </picture>
-</p>
-
 > [!NOTE]
 > Five rev B boards have been built, and two have been in service since November 2026. See
 > [Untested](#untested) for what the install hasn't shown yet.
@@ -54,7 +47,10 @@ The first design, rev A, was a 6-way strip, two to a 12-way panel. It was laid o
 ordered, and is kept at the tag [`rev-a-strip`](https://github.com/XDGFX/blade-reader/tree/rev-a-strip).
 
 <p align="center">
-  <img src="docs/assets/render.jpg" alt="A render of Blade Reader at night, components up: one arm in focus, its sensors and nuts standing like towers; the other arm a skyline across a wet black floor, city lights blurred beyond" width="100%">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/assets/render-chin-graded-dark.jpg">
+    <img src="docs/assets/render-chin-graded.jpg" alt="A render of Blade Reader fitted to a fuse panel, seen square on: the board's printed end with its logo in front, the panel's clear cover behind it, black fuses under the cover and a red wire leaving each way's terminal" width="100%">
+  </picture>
 </p>
 
 ## Compatibility
