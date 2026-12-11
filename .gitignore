@@ -4,3 +4,4 @@ dist/
 .tscircuit/
 .claude/worktrees/
 board/checks/
+board/render/out/

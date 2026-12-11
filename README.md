@@ -46,6 +46,13 @@ lands. No re-crimping, and the panel's cover still goes back on.
 The first design, rev A, was a 6-way strip, two to a 12-way panel. It was laid out and never
 ordered, and is kept at the tag [`rev-a-strip`](https://github.com/XDGFX/blade-reader/tree/rev-a-strip).
 
+<p align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/assets/render-chin-graded-dark.jpg">
+    <img src="docs/assets/render-chin-graded.jpg" alt="A render of Blade Reader fitted to a fuse panel, seen square on: the board's printed end with its logo in front, the panel's clear cover behind it, black fuses under the cover and a red wire leaving each way's terminal" width="100%">
+  </picture>
+</p>
+
 ## Compatibility
 
 | Fuse panel | Status |
@@ -88,7 +95,7 @@ where the ESP32's antenna overhangs, and 13.5 mm below the positive end.
 |---|---|
 | [`docs/design.md`](docs/design.md) | The design as decided, with the reasoning and the numbers |
 | [`docs/research/`](docs/research/) | The research behind each decision: sensors, ADC, terminals and copper, power, the Wi-Fi module, panel dimensions |
-| `docs/assets/` | The banner and renders of the board |
+| `docs/assets/` | The banner and renders of the board. `render-chin-graded.jpg` is `bun run render` in `board/` colour-graded by hand, and `render-chin-graded-dark.jpg` the same with its orange glow turned to the banner's dark-mode magenta |
 | [`board/`](board/) | The board's [tscircuit](https://tscircuit.com) source: placed and routed, with every check passing. Its Gerbers, BOM and CPL are in `board/fab/` |
 | [`manual/`](manual/) | The manual's page, published at [xdgfx.github.io/blade-reader](https://xdgfx.github.io/blade-reader/). Its drawings are drawn from the board by `board/manual/` |
 
