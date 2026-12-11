@@ -5,6 +5,7 @@
 
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs"
 import { convertCircuitJsonToGltf } from "circuit-json-to-gltf"
+import { pcb, WAYS_A } from "../index.circuit"
 
 const OUT = "render/out"
 const circuit = JSON.parse(readFileSync("dist/index/circuit.json", "utf8")) as any[]
@@ -49,5 +50,8 @@ const anchors = of("cad_component")
   .slice(0, 2)
   .map((c) => ({ name: source.get(c.source_component_id)?.name, ...c.position }))
 
-writeFileSync(`${OUT}/parts.json`, JSON.stringify({ parts, anchors }, null, 1))
+// The fuse panel's positive end on its centreline, for render.py to stand the panel on.
+const panelOrigin = pcb(0, 0)
+
+writeFileSync(`${OUT}/parts.json`, JSON.stringify({ parts, anchors, panelOrigin, waysA: WAYS_A }, null, 1))
 console.log(`board.glb and ${parts.length} drawn parts in ${OUT}/`)

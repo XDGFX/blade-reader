@@ -14,24 +14,40 @@ import bpy
 from mathutils import Vector
 
 args = argparse.ArgumentParser()
-args.add_argument("--shot", default="hero")
+args.add_argument("--shot", default="hero", help="hero, chin or top")
 args.add_argument("--samples", type=int, default=384)
 args.add_argument("--width", type=int, default=2560)
-args.add_argument("--out", default="../docs/assets/render.jpg")
+args.add_argument("--out")
 args.add_argument("--preview", action="store_true", help="no haze, few samples")
-# Overrides for framing the hero shot, as x,y,z in metres.
+# Overrides for each shot's framing, as x,y,z in metres.
 vec = lambda s: tuple(float(v) for v in s.split(","))
-args.add_argument("--cam", type=vec, default=(0.19, 0.10, 0.05))
-args.add_argument("--target", type=vec, default=(-0.02, -0.005, 0.0))
-args.add_argument("--focus", type=vec, default=(0.052, 0.0, 0.006))
-args.add_argument("--lens", type=float, default=60)
-args.add_argument("--fstop", type=float, default=11.0)
+args.add_argument("--cam", type=vec)
+args.add_argument("--target", type=vec)
+args.add_argument("--focus", type=vec)
+args.add_argument("--lens", type=float)
+args.add_argument("--fstop", type=float)
 args.add_argument("--light", type=float, default=1.0, help="scales every light")
 args.add_argument("--haze", type=float, default=0.4, help="haze density, per metre")
 args.add_argument("--glow", type=float, default=0.03, help="the traces under the mask")
 args.add_argument("--exposure", type=float, default=0.0)
 args.add_argument("--city", type=int, default=500, help="lights beyond the board")
+args.add_argument("--neon", type=float, default=0.7, help="the fuses' glow")
+args.add_argument("--skyline", type=float, help="how high the city's lights reach, per metre out")
 args, _ = args.parse_known_args(sys.argv[sys.argv.index("--") + 1 :] if "--" in sys.argv else [])
+
+SHOTS = {
+    # Low across the gap between the arms, as a city: the parts face up, no panel.
+    "hero": dict(out="../docs/assets/render.jpg", cam=(0.19, 0.10, 0.05), target=(-0.02, -0.005, 0.0),
+                 focus=(0.052, 0.0, 0.006), lens=60, fstop=11.0, skyline=0.07),
+    # Fitted to the fuse panel, seen square on from past the chin: the ring face up.
+    "chin": dict(out="../docs/assets/render-chin.jpg", cam=(0.0, -0.358, 0.208), target=(0.0, -0.005, 0.02),
+                 focus=(0.0, -0.03, 0.02), lens=70, fstop=11.0, skyline=0.3),
+    "top": dict(out="render/out/top.png", cam=None, target=None, focus=None, lens=50, fstop=64.0, skyline=0),
+}
+for key, value in SHOTS[args.shot].items():
+    if getattr(args, key) is None:
+        setattr(args, key, value)
+FITTED = args.shot == "chin"
 
 MM = 0.001  # the GLB is in mm; the scene is in metres, so depth of field and haze are physical
 TOP = 0.8  # the parts face, in the GLB's mm
@@ -230,12 +246,147 @@ def draw(part):
             box(part["name"] + "_end", cx - w / 2, cx + w / 2, min(e, e - s * cap), max(e, e - s * cap), TOP, TOP + h, METAL)
 
 
-for part in json.load(open("render/out/parts.json"))["parts"]:
+exported = json.load(open("render/out/parts.json"))
+for part in exported["parts"]:
     draw(part)
 
 root.scale = (MM, MM, MM)
-root.location.z = 0.004  # floating 4 mm over the floor
+if FITTED:
+    # Turned over about its long axis, ring face up, its parts face on the way pads.
+    root.rotation_euler.y = math.pi
+    root.location.z = (14.33 + TOP) * MM
+else:
+    root.location.z = 0.004  # floating 4 mm over the floor
 bpy.context.view_layer.update()
+
+# --- The fuse panel --------------------------------------------------------------------------
+# A Blue Sea ST Blade 12-way, built from docs/research/fuse-panel-dimensions.md: x across from
+# the centreline, y along from the positive end, z up from the mounting face, all in mm. The
+# fuse slots' positions aren't in that file and are placed by eye.
+
+PANEL_HALF, PANEL_LENGTH = 42.1, 164.4
+POCKET_IN = 27.6  # the fuse holder wall, in from the side
+WAYS_A = exported["waysA"]
+PITCH = 13.36
+# The panel's frame on the board's: a along is y = a - A_MID in the GLB's, and turning the
+# board over leaves y alone.
+A_MID = exported["panelOrigin"]["y"]
+
+
+def prism(name, x0, x1, a0, a1, z0, z_in, z_out, mat, parent, bevel=0.3):
+    """A block from x0 to x1 (|x0| inboard), its top sloping from z_in at x0 to z_out at x1."""
+    mesh = bpy.data.meshes.new(name)
+    y0, y1 = a0 - A_MID, a1 - A_MID
+    v = [(x0, y0, z0), (x1, y0, z0), (x1, y1, z0), (x0, y1, z0),
+         (x0, y0, z_in), (x1, y0, z_out), (x1, y1, z_out), (x0, y1, z_in)]
+    f = [(0, 3, 2, 1), (4, 5, 6, 7), (0, 1, 5, 4), (1, 2, 6, 5), (2, 3, 7, 6), (3, 0, 4, 7)]
+    mesh.from_pydata(v, [], f)
+    mesh.update()
+    if (x1 - x0) < 0:
+        mesh.flip_normals()
+    o = bpy.data.objects.new(name, mesh)
+    scene.collection.objects.link(o)
+    o.data.materials.append(mat)
+    o.parent = parent
+    if bevel:
+        b = o.modifiers.new("bevel", "BEVEL")
+        b.width = bevel
+        b.segments = 2
+        b.limit_method = "ANGLE"
+    return o
+
+
+def cylinder(name, x, a, z0, z1, d, mat, parent, vertices=48):
+    bpy.ops.mesh.primitive_cylinder_add(vertices=vertices, radius=d / 2, depth=z1 - z0,
+                                        location=(x, a - A_MID, (z0 + z1) / 2))
+    o = bpy.context.active_object
+    o.name = name
+    o.data.materials.append(mat)
+    o.parent = parent
+    b = o.modifiers.new("bevel", "BEVEL")
+    b.width = min(0.4, (z1 - z0) / 4)
+    b.segments = 3
+    bpy.ops.object.shade_smooth()
+    return o
+
+
+NYLON = material("nylon", (0.012, 0.012, 0.013), roughness=0.55)
+ZINC = material("zinc", (0.62, 0.64, 0.68), metallic=1.0, roughness=0.3)
+SLOT = material("slot", (0.0, 0.0, 0.0), roughness=1.0)
+
+
+def fuse_material(name, colour):
+    m = bpy.data.materials.new(name)
+    m.use_nodes = True
+    b = m.node_tree.nodes["Principled BSDF"]
+    b.inputs["Base Color"].default_value = (*colour, 1)
+    b.inputs["Transmission Weight"].default_value = 1.0
+    b.inputs["Roughness"].default_value = 0.18
+    b.inputs["IOR"].default_value = 1.5
+    b.inputs["Emission Color"].default_value = (*colour, 1)
+    b.inputs["Emission Strength"].default_value = args.neon
+    return m
+
+
+# ATO colours by rating, the same across each row so the picture stays symmetric.
+FUSES = {0: ("10 A", (1.0, 0.05, 0.03)), 1: ("15 A", (0.05, 0.25, 1.0)), 2: ("20 A", (1.0, 0.6, 0.02))}
+
+
+def fuse(x, a, colour, parent):
+    """An ATO blade fuse standing in its slot: a translucent body with its blades inside."""
+    top = 26.21
+    m = fuse_material(f"fuse{x:.0f}{a:.0f}", colour)
+    prism("fuse_body", x - 9.55, x + 9.55, a - 1.9, a + 1.9, top, top + 8.0, top + 8.0, m, parent, bevel=0.6)
+    prism("fuse_grip", x - 9.55, x + 9.55, a - 2.55, a + 2.55, top + 8.0, top + 11.5, top + 11.5, m, parent, bevel=0.8)
+    for s in (-1, 1):  # the blades, seen through the body, and their test windows
+        prism("fuse_blade", x + s * 5.4 - 3.15, x + s * 5.4 + 3.15, a - 0.32, a + 0.32, top - 0.5, top + 9.0, top + 9.0, ZINC, parent, bevel=0)
+        prism("fuse_window", x + s * 5.4 - 1.2, x + s * 5.4 + 1.2, a - 0.8, a + 0.8, top + 11.0, top + 11.6, top + 11.6, ZINC, parent, bevel=0.1)
+    prism("fuse_link", x - 2.4, x + 2.4, a - 0.2, a + 0.2, top + 7.5, top + 8.5, top + 8.5, ZINC, parent, bevel=0)
+
+
+if FITTED:
+    panel = bpy.data.objects.new("panel", None)
+    scene.collection.objects.link(panel)
+    panel.scale = (MM, MM, MM)
+
+    # The base below the pockets, and the fuse holder above it.
+    prism("base", -PANEL_HALF, PANEL_HALF, 0, PANEL_LENGTH, 0, 12.6, 12.6, NYLON, panel, bevel=2.0)
+    prism("holder", -POCKET_IN, POCKET_IN, 20.2, 144.5, 12.0, 26.21, 26.21, NYLON, panel, bevel=0.8)
+
+    for s in (-1, 1):
+        inner, outer = s * POCKET_IN, s * (PANEL_HALF - 0.3)
+        # A barrier either side of every way, sloping down towards the side.
+        for edge in [WAYS_A[0] - PITCH / 2] + [w + PITCH / 2 for w in WAYS_A]:
+            prism("barrier", inner, outer, edge - 1.125, edge + 1.125, 12.0, 22.9, 18.7, NYLON, panel)
+        # The walls round the negative bus pocket.
+        prism("wall", inner, outer, 101.3, 108.2, 12.0, 21.0, 19.4, NYLON, panel)
+        prism("wall", inner, outer, 141.2, 144.5, 12.0, 21.0, 19.4, NYLON, panel)
+        for w in WAYS_A:
+            prism("pad", inner, s * (PANEL_HALF - 3.2), w - 5.55, w + 5.55, 12.0, 14.33, 14.33, METAL, panel, bevel=0.2)
+            x = s * (PANEL_HALF - 8.52)
+            # The way screw, over its lock washer on the board's washer ring.
+            z = 14.33 + 1.6
+            cylinder("washer", x, w, z, z + 0.5, 8.13, ZINC, panel)
+            cylinder("screw", x, w, z + 0.5, z + 3.4, 8.18, ZINC, panel)
+        for a in (113.54, 124.62, 135.69):
+            x = s * (PANEL_HALF - 8.45)
+            prism("bus", inner, s * (PANEL_HALF - 3.2), a - 4.5, a + 4.5, 12.0, 14.32, 14.32, METAL, panel, bevel=0.2)
+            cylinder("washer", x, a, 14.32, 14.82, 8.13, ZINC, panel)
+            cylinder("screw", x, a, 14.82, 17.72, 8.18, ZINC, panel)
+
+        # Fuse slots down each side of the bus, a fuse in the three rows nearest the chin.
+        for row, w in enumerate(WAYS_A):
+            x = s * 14.0
+            if row in FUSES:
+                fuse(x, w, FUSES[row][1], panel)
+            else:
+                prism("slot", x - 9.8, x + 9.8, w - 2.8, w + 2.8, 25.9, 26.26, 26.26, SLOT, panel, bevel=0)
+
+    # The studs: + past the chin's end of the fuse holder, − at the far end.
+    for a, d in ((11.33, 4.83), (153.0, 4.8)):
+        cylinder("boss", 0, a, 12.0, 14.33, 18.0, NYLON, panel)
+        cylinder("stud", 0, a, 14.33, 26.2, d, ZINC, panel, vertices=24)
+        cylinder("nut", 0, a, 15.93, 18.83, 9.14, ZINC, panel, vertices=6)
 
 # The status LED, lit.
 for name in ("LED1",):
@@ -273,11 +424,14 @@ world.use_nodes = True
 world.node_tree.nodes["Background"].inputs["Color"].default_value = (0.002, 0.003, 0.005, 1)
 
 
-def area(name, colour, power, loc, size, target=(0, 0, 0), spread=None):
+def area(name, colour, power, loc, size, target=(0, 0, 0), spread=None, height=None):
     l = bpy.data.lights.new(name, "AREA")
     l.color = colour
     l.energy = power
     l.size = size
+    if height:  # a strip: size wide, height tall
+        l.shape = "RECTANGLE"
+        l.size_y = height
     if spread:
         l.spread = math.radians(spread)
     o = bpy.data.objects.new(name, l)
@@ -315,6 +469,14 @@ if args.shot == "top":  # for checking placement
     camo.rotation_euler = (0, 0, 0)
     ASPECT = 1.0
     area("top", (1, 1, 1), 4, (0, 0, 0.6), 1.0)
+elif FITTED:
+    # Square on, lit symmetrically: amber behind the panel, teal down both sides.
+    aim(loc=args.cam, target=args.target, lens=args.lens, focus=args.focus, fstop=args.fstop)
+    k = args.light
+    area("sun", AMBER, 3 * k, (0.0, 0.6, 0.006), 0.4, target=(0, 0, 0.006), spread=50, height=0.008)  # a strip below the board: it lights only what is behind the panel
+    for s in (-1, 1):
+        area("rim", TEAL, 3 * k, (s * 0.35, 0.05, 0.08), 0.15, target=(0, -0.02, 0.02))
+    area("key", (0.9, 0.92, 1.0), 1.2 * k, (0.0, -0.25, 0.5), 0.8, target=(0, -0.03, 0.02))
 else:
     # Low across the gap between the arms: the near arm in focus, the far one a skyline across
     # the water, and the city's haze and lights beyond.
@@ -324,6 +486,7 @@ else:
     area("rim", TEAL, 5 * k, (0.40, 0.05, 0.06), 0.15, target=(0.03, 0.02, 0))  # the city's side
     area("key", (0.9, 0.92, 1.0), 0.9 * k, (0.0, 0.25, 0.5), 0.8, target=(0.02, 0, 0))  # soft, from above
     area("glow", (1.0, 0.2, 0.6), 0.4 * k, (-0.3, 0.2, 0.05), 0.2, target=(0, 0, 0))  # a magenta sign, off frame
+if args.shot != "top":
 
     # Beyond the board, the rest of the city: haze, and lights far enough out to be bokeh.
     view = Vector(args.target) - Vector(args.cam)
@@ -355,7 +518,7 @@ else:
             lights[colour] = material(f"city{len(lights)}", (0, 0, 0), emission=colour, strength=60)
         d = rng.uniform(0.25, 1.4)
         p = Vector(args.target) + view * d + side * rng.uniform(-0.5, 0.5) * d * 1.6
-        p.z = 0.002 + 0.07 * d * rng.random() ** 2.5  # most near street level, a few up towers
+        p.z = 0.002 + args.skyline * d * rng.random() ** 2.5  # most near street level, a few up towers
         bpy.ops.mesh.primitive_uv_sphere_add(radius=rng.uniform(0.0003, 0.0010) * (0.6 + d), location=p, segments=8, ring_count=6)
         bpy.context.active_object.data.materials.append(lights[colour])
 
