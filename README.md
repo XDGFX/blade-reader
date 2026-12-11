@@ -18,6 +18,10 @@ you where it is going.
 
 > It reads blade fuses. Any resemblance to a 1982 film is the fault of whoever named it.
 
+<p align="center">
+  <img src="docs/assets/render.jpg" alt="A render of Blade Reader at night: one arm in focus, its sensors and nuts standing like towers; the other arm a skyline across a wet black floor, city lights blurred beyond" width="100%">
+</p>
+
 > [!NOTE]
 > Five rev B boards have been built, and two have been in service since November 2026. See
 > [Untested](#untested) for what the install hasn't shown yet.
@@ -88,7 +92,7 @@ where the ESP32's antenna overhangs, and 13.5 mm below the positive end.
 |---|---|
 | [`docs/design.md`](docs/design.md) | The design as decided, with the reasoning and the numbers |
 | [`docs/research/`](docs/research/) | The research behind each decision: sensors, ADC, terminals and copper, power, the Wi-Fi module, panel dimensions |
-| `docs/assets/` | The banner and renders of the board |
+| `docs/assets/` | The banner and renders of the board. `bun run render` in `board/` redraws `render.jpg` with Blender |
 | [`board/`](board/) | The board's [tscircuit](https://tscircuit.com) source: placed and routed, with every check passing. Its Gerbers, BOM and CPL are in `board/fab/` |
 | [`manual/`](manual/) | The manual's page, published at [xdgfx.github.io/blade-reader](https://xdgfx.github.io/blade-reader/). Its drawings are drawn from the board by `board/manual/` |
 
