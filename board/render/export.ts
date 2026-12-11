@@ -53,5 +53,10 @@ const anchors = of("cad_component")
 // The fuse panel's positive end on its centreline, for render.py to stand the panel on.
 const panelOrigin = pcb(0, 0)
 
-writeFileSync(`${OUT}/parts.json`, JSON.stringify({ parts, anchors, panelOrigin, waysA: WAYS_A }, null, 1))
+// The output nuts and the ground nut, where render.py lands the wires.
+const nuts = of("pcb_component")
+  .map((p) => ({ name: source.get(p.source_component_id)?.name as string, x: p.center.x, y: p.center.y }))
+  .filter((n) => /^N\d+$/.test(n.name))
+
+writeFileSync(`${OUT}/parts.json`, JSON.stringify({ parts, anchors, panelOrigin, waysA: WAYS_A, nuts }, null, 1))
 console.log(`board.glb and ${parts.length} drawn parts in ${OUT}/`)

@@ -31,7 +31,6 @@ args.add_argument("--haze", type=float, default=0.4, help="haze density, per met
 args.add_argument("--glow", type=float, default=0.03, help="the traces under the mask")
 args.add_argument("--exposure", type=float, default=0.0)
 args.add_argument("--city", type=int, default=500, help="lights beyond the board")
-args.add_argument("--neon", type=float, default=0.7, help="the fuses' glow")
 args.add_argument("--skyline", type=float, help="how high the city's lights reach, per metre out")
 args, _ = args.parse_known_args(sys.argv[sys.argv.index("--") + 1 :] if "--" in sys.argv else [])
 
@@ -384,6 +383,20 @@ def cover(parent):
     shell = o.modifiers.new("shell", "SOLIDIFY")
     shell.thickness = 2.5
     shell.offset = -1
+    # The notch in the positive end's skirt that the feed lug's cable comes in through.
+    bpy.ops.mesh.primitive_cube_add(size=1, location=(0, -6.0 - A_MID, 20.5))
+    cut = bpy.context.active_object
+    cut.name = "lug_notch"
+    cut.scale = (16.0, 20.0, 2 * 8.0)  # 16 wide, 8 up from the skirt's edge
+    bevel_cut = cut.modifiers.new("round", "BEVEL")
+    bevel_cut.width = 3.0
+    bevel_cut.segments = 8
+    cut.parent = parent
+    cut.hide_render = True
+    cut.display_type = "WIRE"
+    notch = o.modifiers.new("notch", "BOOLEAN")
+    notch.operation = "DIFFERENCE"
+    notch.object = cut
     o.modifiers.new("smooth", "WEIGHTED_NORMAL")
     for p in mesh.polygons:
         p.use_smooth = True
@@ -403,33 +416,107 @@ ZINC = material("zinc", (0.62, 0.64, 0.68), metallic=1.0, roughness=0.3)
 SLOT = material("slot", (0.0, 0.0, 0.0), roughness=1.0)
 
 
-def fuse_material(name, colour):
-    m = bpy.data.materials.new(name)
-    m.use_nodes = True
-    b = m.node_tree.nodes["Principled BSDF"]
-    b.inputs["Base Color"].default_value = (*colour, 1)
-    b.inputs["Transmission Weight"].default_value = 1.0
-    b.inputs["Roughness"].default_value = 0.18
-    b.inputs["IOR"].default_value = 1.5
-    b.inputs["Emission Color"].default_value = (*colour, 1)
-    b.inputs["Emission Strength"].default_value = args.neon
-    return m
+# Black fuses, smoky enough to show their blades, with the rating printed white on top.
+FUSE_BLACK = bpy.data.materials.new("fuse")
+FUSE_BLACK.use_nodes = True
+_fb = FUSE_BLACK.node_tree.nodes["Principled BSDF"]
+_fb.inputs["Base Color"].default_value = (0.03, 0.03, 0.035, 1)
+_fb.inputs["Transmission Weight"].default_value = 0.55
+_fb.inputs["Roughness"].default_value = 0.22
+_fb.inputs["IOR"].default_value = 1.5
+PRINT = material("print", (0.9, 0.9, 0.9), roughness=0.6)
+
+# Which slots hold a fuse, by (row from the chin, side), and its rating: as a panel is filled,
+# not as a pattern.
+FUSES = {(0, -1): "15", (0, 1): "10", (1, -1): "20", (2, -1): "5", (2, 1): "7.5", (3, 1): "10"}
 
 
-# ATO colours by rating, the same across each row so the picture stays symmetric.
-FUSES = {0: ("10 A", (1.0, 0.05, 0.03)), 1: ("15 A", (0.05, 0.25, 1.0)), 2: ("20 A", (1.0, 0.6, 0.02))}
-
-
-def fuse(x, a, colour, parent):
-    """An ATO blade fuse standing in its slot: a translucent body with its blades inside."""
+def fuse(x, a, rating, parent):
+    """An ATO blade fuse standing in its slot."""
     top = 26.21
-    m = fuse_material(f"fuse{x:.0f}{a:.0f}", colour)
-    prism("fuse_body", x - 9.55, x + 9.55, a - 1.9, a + 1.9, top, top + 8.0, top + 8.0, m, parent, bevel=0.6)
-    prism("fuse_grip", x - 9.55, x + 9.55, a - 2.55, a + 2.55, top + 8.0, top + 11.5, top + 11.5, m, parent, bevel=0.8)
+    prism("fuse_body", x - 9.55, x + 9.55, a - 1.9, a + 1.9, top, top + 8.0, top + 8.0, FUSE_BLACK, parent, bevel=0.6)
+    prism("fuse_grip", x - 9.55, x + 9.55, a - 2.55, a + 2.55, top + 8.0, top + 11.5, top + 11.5, FUSE_BLACK, parent, bevel=0.8)
     for s in (-1, 1):  # the blades, seen through the body, and their test windows
         prism("fuse_blade", x + s * 5.4 - 3.15, x + s * 5.4 + 3.15, a - 0.32, a + 0.32, top - 0.5, top + 9.0, top + 9.0, ZINC, parent, bevel=0)
         prism("fuse_window", x + s * 5.4 - 1.2, x + s * 5.4 + 1.2, a - 0.8, a + 0.8, top + 11.0, top + 11.6, top + 11.6, ZINC, parent, bevel=0.1)
     prism("fuse_link", x - 2.4, x + 2.4, a - 0.2, a + 0.2, top + 7.5, top + 8.5, top + 8.5, ZINC, parent, bevel=0)
+    text = bpy.data.curves.new("rating", "FONT")
+    text.body = rating
+    text.size = 3.4
+    text.align_x = "CENTER"
+    text.align_y = "CENTER"
+    o = bpy.data.objects.new("rating", text)
+    scene.collection.objects.link(o)
+    o.location = (x, a - A_MID, top + 11.52)
+    o.data.materials.append(PRINT)
+    o.parent = parent
+
+
+WIRE_RED = material("wire_red", (0.5, 0.02, 0.015), roughness=0.35, coat=0.3)
+WIRE_BLACK = material("wire_black", (0.01, 0.01, 0.01), roughness=0.35, coat=0.3)
+SLEEVE = material("sleeve", (0.6, 0.03, 0.02), roughness=0.25)
+SLEEVE.node_tree.nodes["Principled BSDF"].inputs["Transmission Weight"].default_value = 0.35
+SLEEVE_BLACK = material("sleeve_black", (0.02, 0.02, 0.02), roughness=0.3)
+COPPER_TIN = material("terminal", (0.78, 0.78, 0.8), metallic=1.0, roughness=0.25)
+
+
+def wire(name, x, y, z, out, mat, sleeve, parent):
+    """A ring terminal on the nut at (x, y) on the ring face, its M4 bolt and split washer, and
+    its wire leaving along out (a unit vector in the board's plane) and dropping to the floor."""
+    ux, uy = out
+    # The ring and its tongue: one flat tinned plate.
+    bpy.ops.mesh.primitive_cylinder_add(vertices=48, radius=4.2, depth=0.8, location=(x, y, z + 0.4))
+    plate = bpy.context.active_object
+    plate.name = name + "_ring"
+    plate.data.materials.append(COPPER_TIN)
+    plate.parent = parent
+    bpy.ops.mesh.primitive_cube_add(size=1, location=(x + ux * 6.5, y + uy * 6.5, z + 0.4))
+    tongue = bpy.context.active_object
+    tongue.scale = (6.5, 5.2, 0.8)
+    tongue.rotation_euler.z = math.atan2(uy, ux)
+    tongue.data.materials.append(COPPER_TIN)
+    tongue.parent = parent
+    # The crimp barrel under its insulating sleeve, and the bolt through the ring.
+    along = lambda d, h=0.0: (x + ux * d, y + uy * d, z + h)
+    for (d0, d1, r, m) in ((8.5, 19.5, 3.0, sleeve), (6.5, 9.5, 2.3, COPPER_TIN)):
+        bpy.ops.mesh.primitive_cylinder_add(vertices=32, radius=r, depth=d1 - d0, location=along((d0 + d1) / 2, 3.0))
+        o = bpy.context.active_object
+        o.rotation_euler = (0, math.pi / 2, math.atan2(uy, ux))
+        o.data.materials.append(m)
+        o.parent = parent
+        bpy.ops.object.shade_smooth()
+    cylinder_at = lambda nm, z0, z1, d, v: _cyl(nm, x, y, z0, z1, d, v, parent)
+    cylinder_at("split_washer", z + 0.8, z + 1.8, 7.6, 48)
+    cylinder_at("bolt", z + 1.8, z + 4.6, 8.08, 6)  # M4 hex head, 7 across flats
+    # The wire: straight out of the sleeve, then a slow fall to the floor and away.
+    curve = bpy.data.curves.new(name + "_wire", "CURVE")
+    curve.dimensions = "3D"
+    curve.bevel_depth = 1.9
+    curve.bevel_resolution = 6
+    spline = curve.splines.new("BEZIER")
+    spline.bezier_points.add(2)
+    zf = -(14.33 + 1.6 - 1.9)  # the floor, relative to the ring face
+    pts = [(19.0, 3.0), (40.0, zf * 0.55), (70.0, zf)]
+    for p, (d, h) in zip(spline.bezier_points, pts):
+        p.co = along(d, h)
+        p.handle_left_type = p.handle_right_type = "AUTO"
+    spline.bezier_points[0].handle_left_type = spline.bezier_points[0].handle_right_type = "VECTOR"
+    o = bpy.data.objects.new(name + "_wire", curve)
+    scene.collection.objects.link(o)
+    o.data.materials.append(mat)
+    o.parent = parent
+
+
+def _cyl(name, x, y, z0, z1, d, vertices, parent):
+    bpy.ops.mesh.primitive_cylinder_add(vertices=vertices, radius=d / 2, depth=z1 - z0, location=(x, y, (z0 + z1) / 2))
+    o = bpy.context.active_object
+    o.name = name
+    o.data.materials.append(ZINC)
+    o.parent = parent
+    b = o.modifiers.new("bevel", "BEVEL")
+    b.width = 0.3
+    b.segments = 2
+    return o
 
 
 if FITTED:
@@ -459,19 +546,29 @@ if FITTED:
             prism("bus", inner, s * (PANEL_HALF - 3.2), a - 4.5, a + 4.5, 12.0, 14.32, 14.32, METAL, panel, bevel=0.2)
             pan_screw(x, a, 14.32, panel)
 
-        # Fuse slots down each side of the bus, a fuse in the three rows nearest the chin.
+        # Fuse slots down each side of the bus.
         for row, w in enumerate(WAYS_A):
             x = s * 14.0
-            if row in FUSES:
-                fuse(x, w, FUSES[row][1], panel)
+            if (row, s) in FUSES:
+                fuse(x, w, FUSES[(row, s)], panel)
             else:
                 prism("slot", x - 9.8, x + 9.8, w - 2.8, w + 2.8, 25.9, 26.26, 26.26, SLOT, panel, bevel=0)
+
+    # A circuit's ring on every output nut, and the ground wire off the chin's nut. Turning the
+    # board over puts a nut at circuit (x, y) at (x, -y) here.
+    ring_face = 14.33 + 1.6
+    for n in exported["nuts"]:
+        x, y = n["x"], -n["y"]
+        if n["name"] == "N13":
+            wire("ground", x, y, ring_face, (1.0, 0.0), WIRE_BLACK, SLEEVE_BLACK, panel)
+        else:
+            wire(n["name"], x, y, ring_face, (math.copysign(1.0, x), 0.0), WIRE_RED, SLEEVE, panel)
 
     # The studs: + past the chin's end of the fuse holder, − at the far end.
     for a, d in ((11.33, 4.83), (153.0, 4.8)):
         cylinder("boss", 0, a, 12.0, 14.33, 18.0, NYLON, panel)
         threaded("stud", 0, a, 14.33, 26.2, d, 25.4 / 32, ZINC, panel)  # #10-32
-        cylinder("nut", 0, a, 14.33, 17.23, 9.14, ZINC, panel, vertices=6)  # seated: no lug in the picture
+        cylinder("nut", 0, a, 14.33, 17.23, 9.14, ZINC, panel, vertices=6)  # seated: the feed lug is left out
 
     cover(panel)
 
