@@ -95,7 +95,7 @@ where the ESP32's antenna overhangs, and 13.5 mm below the positive end.
 |---|---|
 | [`docs/design.md`](docs/design.md) | The design as decided, with the reasoning and the numbers |
 | [`docs/research/`](docs/research/) | The research behind each decision: sensors, ADC, terminals and copper, power, the Wi-Fi module, panel dimensions |
-| `docs/assets/` | The banner and renders of the board. `bun run render` in `board/` redraws `render.jpg` and `render-chin.jpg` with Blender; `render-chin-graded.jpg` is the latter colour-graded by hand, and `render-chin-graded-dark.jpg` the same with its orange glow turned to the banner's dark-mode magenta |
+| `docs/assets/` | The banner and renders of the board. `render-chin-graded.jpg` is `bun run render` in `board/` colour-graded by hand, and `render-chin-graded-dark.jpg` the same with its orange glow turned to the banner's dark-mode magenta |
 | [`board/`](board/) | The board's [tscircuit](https://tscircuit.com) source: placed and routed, with every check passing. Its Gerbers, BOM and CPL are in `board/fab/` |
 | [`manual/`](manual/) | The manual's page, published at [xdgfx.github.io/blade-reader](https://xdgfx.github.io/blade-reader/). Its drawings are drawn from the board by `board/manual/` |
 

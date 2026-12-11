@@ -1,7 +1,8 @@
-# Renders the board for the README: the parts face as a city at night, lit from behind through
-# haze. Reads what render/export.ts writes; `bun run render` runs both. Needs Blender 4.2 or
-# later on the PATH. Run in board/:
-#   blender -b -P render/render.py -- [--shot hero|top] [--preview] [--samples 384] [--out path]
+# Renders the board into render/out/: `hero`, the parts face as a city at night, and `chin`,
+# fitted to its fuse panel, the source of the README's graded picture. Reads what
+# render/export.ts writes; `bun run render` runs both. Needs Blender 4.2 or later on the PATH.
+# Run in board/:
+#   blender -b -P render/render.py -- [--shot hero|chin|top] [--preview] [--samples 384] [--out path]
 # The camera flags take x,y,z in metres; pass a negative one as --target=-0.02,0,0.
 
 import argparse
@@ -36,10 +37,10 @@ args, _ = args.parse_known_args(sys.argv[sys.argv.index("--") + 1 :] if "--" in 
 
 SHOTS = {
     # Low across the gap between the arms, as a city: the parts face up, no panel.
-    "hero": dict(out="../docs/assets/render.jpg", cam=(0.19, 0.10, 0.05), target=(-0.02, -0.005, 0.0),
+    "hero": dict(out="render/out/render.jpg", cam=(0.19, 0.10, 0.05), target=(-0.02, -0.005, 0.0),
                  focus=(0.052, 0.0, 0.006), lens=60, fstop=11.0, skyline=0.07),
     # Fitted to the fuse panel, seen square on from past the chin: the ring face up.
-    "chin": dict(out="../docs/assets/render-chin.jpg", cam=(0.0, -0.258, 0.112), target=(0.0, -0.026, 0.0255),
+    "chin": dict(out="render/out/render-chin.jpg", cam=(0.0, -0.258, 0.112), target=(0.0, -0.026, 0.0255),
                  focus=(0.0, -0.045, 0.018), lens=70, fstop=16.0, skyline=0.3),
     "top": dict(out="render/out/top.png", cam=None, target=None, focus=None, lens=50, fstop=64.0, skyline=0),
 }
